@@ -1,0 +1,67 @@
+import { Prisma } from "@prisma/client";
+import { ApiError } from "@/lib/api/http";
+import type { PaginationQuery } from "@/lib/api/schemas";
+import { prisma } from "@/lib/prisma";
+import { offset, pagination } from "./pagination";
+
+type ProductListQuery = PaginationQuery & {
+  category?: string;
+  isActive?: boolean;
+};
+
+export async function listProducts(ownerId: string, query: ProductListQuery) {
+  const where: Prisma.ProductWhereInput = {
+    ownerId,
+    ...(query.category ? { category: query.category } : {}),
+    ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
+    ...(query.q ? {
+      OR: [
+        { name: { contains: query.q, mode: "insensitive" } },
+        { sku: { contains: query.q, mode: "insensitive" } },
+        { category: { contains: query.q, mode: "insensitive" } },
+      ],
+    } : {}),
+  };
+  const [data, total] = await prisma.$transaction([
+    prisma.product.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: offset(query.page, query.limit),
+      take: query.limit,
+    }),
+    prisma.product.count({ where }),
+  ]);
+  return { data, pagination: pagination(query.page, query.limit, total) };
+}
+
+export function createProduct(
+  ownerId: string,
+  input: Omit<Prisma.ProductUncheckedCreateInput, "ownerId">
+) {
+  return prisma.product.create({ data: { ...input, ownerId } });
+}
+
+export async function getProduct(ownerId: string, id: string) {
+  const product = await prisma.product.findFirst({ where: { id, ownerId } });
+  if (!product) throw new ApiError(404, "not_found", "Product was not found.");
+  return product;
+}
+
+export async function updateProduct(
+  ownerId: string,
+  id: string,
+  input: Prisma.ProductUpdateInput
+) {
+  const result = await prisma.product.updateMany({
+    where: { id, ownerId },
+    data: input,
+  });
+  if (result.count === 0) throw new ApiError(404, "not_found", "Product was not found.");
+  return getProduct(ownerId, id);
+}
+
+export async function deleteProduct(ownerId: string, id: string) {
+  const result = await prisma.product.deleteMany({ where: { id, ownerId } });
+  if (result.count === 0) throw new ApiError(404, "not_found", "Product was not found.");
+  return { deleted: true };
+}

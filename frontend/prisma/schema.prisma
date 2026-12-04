@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String     @id
+  name          String
+  email         String
+  emailVerified Boolean    @default(false)
+  image         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  products      Product[]
+  customers     Customer[]
+  orders        Order[]
+  datasets      Dataset[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum DatasetStatus {
+  READY
+  PROCESSING
+  FAILED
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  sku         String
+  description String?
+  category    String      @default("Uncategorized")
+  price       Decimal     @db.Decimal(12, 2)
+  stock       Int         @default(0)
+  imageUrl    String?
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+
+  @@unique([ownerId, id])
+  @@unique([ownerId, sku])
+  @@index([ownerId, category])
+  @@index([ownerId, createdAt])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  email     String?
+  phone     String?
+  company   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+
+  @@unique([ownerId, id])
+  @@unique([ownerId, email])
+  @@index([ownerId, name])
+  @@index([ownerId, createdAt])
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer    @relation(fields: [ownerId, customerId], references: [ownerId, id], onDelete: Restrict)
+  orderNumber String
+  status      OrderStatus @default(PENDING)
+  total       Decimal     @db.Decimal(12, 2)
+  currency    String      @default("USD")
+  orderedAt   DateTime    @default(now())
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  items       OrderItem[]
+
+  @@unique([ownerId, id])
+  @@unique([ownerId, orderNumber])
+  @@index([ownerId, orderedAt])
+  @@index([ownerId, status, orderedAt])
+  @@index([ownerId, customerId])
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  ownerId     String
+  orderId     String
+  order       Order    @relation(fields: [ownerId, orderId], references: [ownerId, id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [ownerId, productId], references: [ownerId, id], onDelete: Restrict)
+  productName String
+  sku         String
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+
+  @@unique([ownerId, id])
+  @@index([ownerId, productId])
+  @@index([ownerId, orderId])
+}
+
+model Dataset {
+  id          String        @id @default(cuid())
+  ownerId     String
+  owner       User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  source      String        @default("manual")
+  status      DatasetStatus @default(READY)
+  rowCount    Int           @default(0)
+  metadata    Json?         @db.JsonB
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, status])
+}

@@ -1,0 +1,221 @@
+{
+  "planHash": "87fbee33b65a69f94f24b4be9f4bff350860ceb981841d09b96c27e156347d4c",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-04T12:59:24.9816865Z",
+  "retryCount": 2,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "frontend-lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E neurocart@0.1.0 lint\r\n\u003E eslint\r\n\r\n",
+        "durationMs": 2812
+      },
+      {
+        "name": "frontend-typecheck",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E neurocart@0.1.0 typecheck\r\n\u003E next typegen \u0026\u0026 tsc --noEmit\r\n\r\nGenerating route types...\r\n\u2713 Types generated successfully\r\n",
+        "durationMs": 2076
+      },
+      {
+        "name": "frontend-production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E neurocart@0.1.0 build\r\n\u003E next build\r\n\r\n\u25B2 Next.js 16.5.0 (Turbopack)\r\n- Environments: .env.local\r\n\u2713 Running next.config.ts took 19ms\r\n- Cache Components enabled\r\n- Partial Prefetching enabled\r\n\r\n  Creating an optimized production build ...\r\n\u2713 Compiled successfully in 479ms\r\n  Running TypeScript ...\r\n  Finished TypeScript in 1673ms ...\r\n  Collecting page data using 11 workers ...\r\n  Generating static pages using 11 workers (0/15) ...\r\n  Generating static pages using 11 workers (3/15) \r\n  Generating static pages using 11 workers (7/15) \r\n  Generating static pages using 11 workers (11/15) \r\n\u2713 Generating static pages using 11 workers (15/15) in 250ms\r\n  Finalizing page optimization ...\r\n\r\nRoute (app)\r\n\u250C \u25D0 /\r\n\u251C \u25CB /_not-found\r\n\u251C \u0192 /api/ai/visual-search\r\n\u251C \u0192 /api/analytics/sales\r\n\u251C \u0192 /api/auth/[...all]\r\n\u251C \u0192 /api/customers\r\n\u251C \u0192 /api/customers/[id]\r\n\u251C \u0192 /api/datasets\r\n\u251C \u0192 /api/datasets/[id]\r\n\u251C \u0192 /api/orders\r\n\u251C \u0192 /api/orders/[id]\r\n\u251C \u0192 /api/products\r\n\u251C \u0192 /api/products/[id]\r\n\u251C \u0192 /api/recommendations\r\n\u251C \u0192 /api/system/health\r\n\u251C \u25D0 /dashboard\r\n\u251C \u25CB /sign-in\r\n\u2514 \u25CB /sign-up\r\n\r\n\r\n\u25CB  (Static)             prerendered as static content\r\n\u25D0  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content\r\n\u0192  (Dynamic)            server-rendered on demand\r\n\r\n",
+        "durationMs": 4026
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E neurocart@0.1.0 test:backend\r\n\u003E vitest run\r\n\r\n\r\n RUN  v4.1.12 D:/Users/\u041D\u0438\u043A\u0438\u0442\u0430/Desktop/NEUROCART/frontend\r\n\r\n\r\n Test Files  4 passed (4)\r\n      Tests  11 passed (11)\r\n   Start at  14:57:49\r\n   Duration  632ms (transform 132ms, setup 0ms, import 944ms, tests 50ms, environment 0ms)\r\n\r\n",
+        "durationMs": 1161,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 11,
+          "testsPassed": 11,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "python-neural-engine-tests",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E neurocart@0.1.0 test:ai\r\n\u003E cd ../ai-engine \u0026\u0026 python -m unittest discover -s tests -v\r\n\r\n==================================================\r\nNEUROCART AI ENGINE\r\n==================================================\r\n[OK] Recommendation model loaded\r\n[OK] FastAPI server started\r\nDevice: CPU\r\nAPI: http://127.0.0.1:8000\r\nDocs: http://127.0.0.1:8000/docs\r\ntest_health_reports_local_engine_and_model_readiness (test_api.AIEngineApiTests.test_health_reports_local_engine_and_model_readiness) ... INFO:httpx2:HTTP Request: GET http://testserver/health \u0022HTTP/1.1 200 OK\u0022\r\nNEUROCART AI Engine stopped\r\nok\r\n==================================================\r\nNEUROCART AI ENGINE\r\n==================================================\r\n[OK] Recommendation model loaded\r\n[OK] FastAPI server started\r\nDevice: CPU\r\nAPI: http://127.0.0.1:8000\r\nDocs: http://127.0.0.1:8000/docs\r\ntest_recommendations_reject_invalid_features (test_api.AIEngineApiTests.test_recommendations_reject_invalid_features) ... INFO:httpx2:HTTP Request: POST http://testserver/recommendations \u0022HTTP/1.1 422 Unprocessable Content\u0022\r\nNEUROCART AI Engine stopped\r\nok\r\n==================================================\r\nNEUROCART AI ENGINE\r\n==================================================\r\n[OK] Recommendation model loaded\r\n[OK] FastAPI server started\r\nDevice: CPU\r\nAPI: http://127.0.0.1:8000\r\nDocs: http://127.0.0.1:8000/docs\r\ntest_recommendations_score_database_products_with_local_weights (test_api.AIEngineApiTests.test_recommendations_score_database_products_with_local_weights) ... INFO:httpx2:HTTP Request: POST http://testserver/recommendations \u0022HTTP/1.1 200 OK\u0022\r\nNEUROCART AI Engine stopped\r\nok\r\n==================================================\r\nNEUROCART AI ENGINE\r\n==================================================\r\n[OK] Recommendation model loaded\r\n[OK] FastAPI server started\r\nDevice: CPU\r\nAPI: http://127.0.0.1:8000\r\nDocs: http://127.0.0.1:8000/docs\r\ntest_visual_search_reports_missing_local_catalog_images (test_api.AIEngineApiTests.test_visual_search_reports_missing_local_catalog_images) ... INFO:httpx2:HTTP Request: POST http://testserver/visual-search \u0022HTTP/1.1 400 Bad Request\u0022\r\nNEUROCART AI Engine stopped\r\nok\r\n==================================================\r\nNEUROCART AI ENGINE\r\n==================================================\r\n[OK] Recommendation model loaded\r\n[OK] FastAPI server started\r\nDevice: CPU\r\nAPI: http://127.0.0.1:8000\r\nDocs: http://127.0.0.1:8000/docs\r\ntest_visual_search_returns_ranked_local_image_matches (test_api.AIEngineApiTests.test_visual_search_returns_ranked_local_image_matches) ... INFO:httpx2:HTTP Request: POST http://testserver/visual-search \u0022HTTP/1.1 200 OK\u0022\r\nNEUROCART AI Engine stopped\r\nok\r\n\r\n----------------------------------------------------------------------\r\nRan 5 tests in 0.269s\r\n\r\nOK\r\n",
+        "durationMs": 3778
+      },
+      {
+        "name": "better-auth-lifecycle",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E neurocart@0.1.0 test:auth\r\n\u003E node --env-file=.env.local --test tests/auth.test.mjs\r\n\r\n\u25B6 production authentication lifecycle and request validation\r\n  \u2714 rejects short passwords and untrusted origins (13.7433ms)\r\n  \u2714 registers user and stores a password hash (160.8853ms)\r\n  \u2714 session survives a separate request (8.4535ms)\r\n  \u2714 duplicate signup cannot create another user (3.4891ms)\r\n  \u2714 logout revokes session (16.3467ms)\r\n  \u2714 wrong password rejected; correct password signs in (141.4761ms)\r\n  \u2714 Google sign-in is unavailable without credentials (4.0148ms)\r\n\u2714 production authentication lifecycle and request validation (963.9018ms)\r\n\u2139 tests 8\r\n\u2139 suites 0\r\n\u2139 pass 8\r\n\u2139 fail 0\r\n\u2139 cancelled 0\r\n\u2139 skipped 0\r\n\u2139 todo 0\r\n\u2139 duration_ms 1047.4701\r\n",
+        "durationMs": 1388
+      },
+      {
+        "name": "playwright-auth-and-guest-flows",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E neurocart@0.1.0 test:e2e\r\n\u003E playwright test\r\n\r\n[WebServer] INFO:     Started server process [12404]\r\n[WebServer] INFO:     Waiting for application startup.\r\n[WebServer] INFO:     Application startup complete.\r\n[WebServer] INFO:     Uvicorn running on http://127.0.0.1:3120 (Press CTRL\u002BC to quit)\r\n\r\nRunning 20 tests using 1 worker\r\n\r\n  ok  1 [desktop-chromium] \u203A tests\\e2e\\auth.spec.ts:65:1 \u203A guests see the demo dashboard and authentication is required for restricted sections (4.3s)\r\n  ok  2 [desktop-chromium] \u203A tests\\e2e\\auth.spec.ts:122:1 \u203A signup, owner-scoped commerce APIs, persistence, logout, back navigation and signin (6.2s)\r\n  ok  3 [desktop-chromium] \u203A tests\\e2e\\auth.spec.ts:262:1 \u203A required, email, password and whitespace-name validation; accessible modal (866ms)\r\n[WebServer] 2026-12-04T12:58:13.880Z WARN [Better Auth]: Invalid password\r\n  ok  4 [desktop-chromium] \u203A tests\\e2e\\auth.spec.ts:291:1 \u203A invalid credentials and network failure show recoverable errors (1.7s)\r\n  ok  5 [desktop-chromium] \u203A tests\\e2e\\auth.spec.ts:310:1 \u203A responsive layouts and failed logout preserve session (3.1s)\r\n  ok  6 [desktop-firefox] \u203A tests\\e2e\\auth.spec.ts:65:1 \u203A guests see the demo dashboard and authentication is required for restricted sections (5.2s)\r\n  ok  7 [desktop-firefox] \u203A tests\\e2e\\auth.spec.ts:122:1 \u203A signup, owner-scoped commerce APIs, persistence, logout, back navigation and signin (5.4s)\r\n  ok  8 [desktop-firefox] \u203A tests\\e2e\\auth.spec.ts:262:1 \u203A required, email, password and whitespace-name validation; accessible modal (1.1s)\r\n[WebServer] 2026-12-04T12:58:31.105Z WARN [Better Auth]: Invalid password\r\n  ok  9 [desktop-firefox] \u203A tests\\e2e\\auth.spec.ts:291:1 \u203A invalid credentials and network failure show recoverable errors (1.7s)\r\n  ok 10 [desktop-firefox] \u203A tests\\e2e\\auth.spec.ts:310:1 \u203A responsive layouts and failed logout preserve session (3.2s)\r\n  ok 11 [mobile-chromium] \u203A tests\\e2e\\auth.spec.ts:65:1 \u203A guests see the demo dashboard and authentication is required for restricted sections (5.1s)\r\n  ok 12 [mobile-chromium] \u203A tests\\e2e\\auth.spec.ts:122:1 \u203A signup, owner-scoped commerce APIs, persistence, logout, back navigation and signin (8.0s)\r\n  ok 13 [mobile-chromium] \u203A tests\\e2e\\auth.spec.ts:262:1 \u203A required, email, password and whitespace-name validation; accessible modal (1.1s)\r\n[WebServer] 2026-12-04T12:58:50.874Z WARN [Better Auth]: Invalid password\r\n  ok 14 [mobile-chromium] \u203A tests\\e2e\\auth.spec.ts:291:1 \u203A invalid credentials and network failure show recoverable errors (1.9s)\r\n  ok 15 [mobile-chromium] \u203A tests\\e2e\\auth.spec.ts:310:1 \u203A responsive layouts and failed logout preserve session (4.1s)\r\n  ok 16 [mobile-webkit] \u203A tests\\e2e\\auth.spec.ts:65:1 \u203A guests see the demo dashboard and authentication is required for restricted sections (8.6s)\r\n  ok 17 [mobile-webkit] \u203A tests\\e2e\\auth.spec.ts:122:1 \u203A signup, owner-scoped commerce APIs, persistence, logout, back navigation and signin (9.0s)\r\n  ok 18 [mobile-webkit] \u203A tests\\e2e\\auth.spec.ts:262:1 \u203A required, email, password and whitespace-name validation; accessible modal (2.7s)\r\n[WebServer] 2026-12-04T12:59:18.002Z WARN [Better Auth]: Invalid password\r\n  ok 19 [mobile-webkit] \u203A tests\\e2e\\auth.spec.ts:291:1 \u203A invalid credentials and network failure show recoverable errors (2.5s)\r\n  ok 20 [mobile-webkit] \u203A tests\\e2e\\auth.spec.ts:310:1 \u203A responsive layouts and failed logout preserve session (5.9s)\r\n\r\n  20 passed (1.5m)\r\n",
+        "durationMs": 89801
+      },
+      {
+        "name": "production-sign-in-route",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml lang=\u0022en\u0022 class=\u0022T19VSG_variable _8Li5zG_variable h-full antialiased\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/chunks/2jt_i2jiw9_yl.css\u0022 data-precedence=\u0022next\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/123nn_v7hqore.js\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/1ns6smzz0vpvs.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/1y7khij9peisc.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/turbopack-27u243h3tbor7.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/3m7s1fyzfqzu7.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/44a0m8da3jmo9.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/268x6zfk7f89i.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cmeta name=\u0022next-size-adjust\u0022 content=\u0022\u0022/\u003E\u003Ctitle\u003ENEUROCART\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022NEUROCART \u2014 AI commerce dashboard.\u0022/\u003E\u003Clink rel=\u0022icon\u0022 href=\u0022/favicon.ico?favicon.117ezoe8m31dk.ico\u0022 sizes=\u002248x48\u0022 type=\u0022image/x-icon\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/0cz1d0mv5g_q7.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody class=\u0022min-h-full flex flex-col\u0022\u003E\u003Cdiv hidden=\u0022\u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C/div\u003E\u003C!--\u0026--\u003E\u003C!--\u0026--\u003E\u003Cmain class=\u0022relative flex min-h-screen items-center justify-center overflow-hidden bg-[#09090f]\u0022\u003E\u003Cdiv class=\u0022pointer-events-none absolute left-1/4 top-1/4 h-96 w-96 rounded-full bg-purple-600/15 blur-[150px]\u0022\u003E\u003C/div\u003E\u003Cdiv class=\u0022pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-lime-500/5 blur-[120px]\u0022\u003E\u003C/div\u003E\u003Cdialog aria-labelledby=\u0022auth-title\u0022 class=\u0022fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-purple-500/30 bg-[#10101b] p-7 text-white shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm\u0022\u003E\u003Cdiv class=\u0022mb-6 flex items-center justify-between gap-4\u0022\u003E\u003Ch2 id=\u0022auth-title\u0022 class=\u0022text-2xl font-bold\u0022\u003EWelcome back\u003C/h2\u003E\u003Cbutton type=\u0022button\u0022 aria-label=\u0022Close authentication\u0022 class=\u0022rounded-lg px-3 py-2 text-zinc-400 hover:text-white\u0022\u003E\u2715\u003C/button\u003E\u003C/div\u003E\u003Cp class=\u0022mb-6 text-sm text-lime-400\u0022\u003ENEUROCART \u00B7 AI Commerce\u003C/p\u003E\u003Cform class=\u0022space-y-4\u0022\u003E\u003Clabel class=\u0022block text-sm text-zinc-300\u0022\u003EEmail\u003Cinput type=\u0022email\u0022 autoComplete=\u0022email\u0022 required=\u0022\u0022 autofocus=\u0022\u0022 class=\u0022mt-2 w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-white outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20\u0022 name=\u0022email\u0022/\u003E\u003C/label\u003E\u003Clabel class=\u0022block text-sm text-zinc-300\u0022\u003EPassword\u003Cinput type=\u0022password\u0022 autoComplete=\u0022current-password\u0022 required=\u0022\u0022 minLength=\u00228\u0022 maxLength=\u0022128\u0022 class=\u0022mt-2 w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-white outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20\u0022 name=\u0022password\u0022/\u003E\u003C/label\u003E\u003Cbutton type=\u0022submit\u0022 class=\u0022w-full rounded-xl bg-purple-600 py-3 font-semibold transition hover:bg-purple-500 disabled:opacity-50\u0022\u003ESign In\u003C/button\u003E\u003C/form\u003E\u003Cbutton type=\u0022button\u0022 disabled=\u0022\u0022 class=\u0022mt-4 w-full rounded-xl border border-white/15 py-3 text-sm hover:bg-white/5 disabled:opacity-40\u0022\u003EContinue with Google\u003C/button\u003E\u003Cp class=\u0022mt-2 text-center text-xs text-zinc-500\u0022\u003EGoogle sign in is not configured yet.\u003C/p\u003E\u003Cp class=\u0022mt-4 text-center text-sm text-zinc-400\u0022\u003ENew to NEUROCART? \u003Ca class=\u0022font-medium text-lime-400 hover:text-lime-300\u0022 href=\u0022/sign-up\u0022\u003ESign Up\u003C/a\u003E\u003C/p\u003E\u003C/dialog\u003E\u003C/main\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C!--/\u0026--\u003E\u003C!--/\u0026--\u003E\u003Cscript src=\u0022/_next/static/chunks/123nn_v7hqore.js\u0022 id=\u0022_R_\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript\u003E(globalThis[\u0022TURBOPACK\u0022] || (globalThis[\u0022TURBOPACK\u0022] = [])).push({\u0022otherChunks\u0022:[\u0022static/chunks/123nn_v7hqore.js\u0022,\u0022static/chunks/1ns6smzz0vpvs.js\u0022,\u0022static/chunks/1y7khij9peisc.js\u0022],\u0022runtimeModuleIds\u0022:[94553]});\u003C/script\u003E\u003Cscript\u003E(self.__next_f=self.__next_f||[]).push([0])\u003C/script\u003E\u003Cscript\u003Eself.__next_f.push([1,\u00221:\\\u0022$Sreact.fragment\\\u0022\\n2:\\\u0022/_next/static/chunks/3m7s1fyzfqzu7.js\\\u0022\\n3:I[39756,[\\\u0022$2\\\u0022],\\\u0022default\\\u0022]\\n4:I[37457,[\\\u0022$2\\\u0022],\\\u0022default\\\u0022]\\n9:\\\u0022/_next/static/chunks/44a0m8da3jmo9.js\\\u0022\\na:\\\u0022/_next/static/chunks/268x6zfk7f89i.js\\\u0022\\nb:I[74010,[\\\u0022$2\\\u0022,\\\u0022$9\\\u0022,\\\u0022$a\\\u0022],\\\u0022default\\\u0022]\\nc:I[97367,[\\\u0022$2\\\u0022],\\\u0022OutletBoundary\\\u0022]\\nd:\\\u0022$Sreact.su\n\u2026[truncated]",
+        "durationMs": 7
+      }
+    ],
+    "executions": [
+      {
+        "source": "frontend-lint",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "lint"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "frontend-typecheck",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "typecheck"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "frontend-production-build",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "test:backend"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "python-neural-engine-tests",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "test:ai"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "better-auth-lifecycle",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "test:auth"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "playwright-auth-and-guest-flows",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "test:e2e"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "production-sign-in-route",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "start",
+          "--",
+          "--port",
+          "3130"
+        ],
+        "cwd": "D:\\Users\\\u041D\u0438\u043A\u0438\u0442\u0430\\Desktop\\NEUROCART\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

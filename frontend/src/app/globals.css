@@ -1,0 +1,274 @@
+@import "tailwindcss";
+
+:root {
+  --nc-black: #09090f;
+  --nc-black-elevated: #101019;
+  --nc-black-glass: #14141f;
+  --nc-purple: #a855f7;
+  --nc-purple-bright: #c084fc;
+  --nc-lime: #a3e635;
+  --nc-lime-dim: #84cc16;
+  --background: var(--nc-black);
+  --foreground: #ededed;
+  --radius-control: 12px;
+  --radius-button: 12px;
+  --radius-card: 15px;
+  --radius-cta: 15px;
+  --nc-duration: 250ms;
+  --nc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-bg: rgba(255, 255, 255, 0.035);
+  --glass-bg-hover: rgba(255, 255, 255, 0.055);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border-hover: rgba(168, 85, 247, 0.32);
+  --glow-purple: 0 0 22px rgba(168, 85, 247, 0.28);
+  --glow-purple-hover: 0 0 32px rgba(168, 85, 247, 0.42);
+  --glow-lime: 0 0 18px rgba(163, 230, 53, 0.22);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-nc-purple: var(--nc-purple);
+  --color-nc-lime: var(--nc-lime);
+  --color-nc-black: var(--nc-black);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --radius-nc-control: var(--radius-control);
+  --radius-nc-btn: var(--radius-button);
+  --radius-nc-card: var(--radius-card);
+  --radius-nc-cta: var(--radius-cta);
+}
+
+body {
+  background: var(--nc-black);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.nc-transition {
+  transition-duration: var(--nc-duration);
+  transition-timing-function: var(--nc-ease);
+}
+
+/* Glass surfaces */
+.nc-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--glass-border);
+  transition:
+    background-color var(--nc-duration) var(--nc-ease),
+    border-color var(--nc-duration) var(--nc-ease),
+    box-shadow var(--nc-duration) var(--nc-ease);
+}
+
+.nc-glass-strong {
+  background: rgba(16, 16, 25, 0.68);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition:
+    background-color var(--nc-duration) var(--nc-ease),
+    border-color var(--nc-duration) var(--nc-ease),
+    box-shadow var(--nc-duration) var(--nc-ease);
+}
+
+/* Controls: search, inputs, notification triggers */
+.nc-control {
+  border-radius: var(--radius-control);
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  transition:
+    border-color var(--nc-duration) var(--nc-ease),
+    box-shadow var(--nc-duration) var(--nc-ease),
+    background-color var(--nc-duration) var(--nc-ease);
+}
+
+.nc-control:hover {
+  border-color: rgba(168, 85, 247, 0.28);
+  background: var(--glass-bg-hover);
+}
+
+.nc-control:focus-visible {
+  outline: none;
+  border-color: rgba(168, 85, 247, 0.55);
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.15);
+}
+
+.nc-glow-hover:hover {
+  box-shadow: var(--glow-purple);
+}
+
+/* Gradient border wrapper (cards, hero) */
+.nc-gradient-border {
+  position: relative;
+  border-radius: var(--radius-card);
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(168, 85, 247, 0.38),
+    rgba(255, 255, 255, 0.05),
+    rgba(163, 230, 53, 0.28)
+  );
+  transition: box-shadow var(--nc-duration) var(--nc-ease);
+}
+
+.nc-gradient-border:hover {
+  box-shadow: var(--glow-purple);
+}
+
+.nc-gradient-border > .nc-gradient-border-inner {
+  border-radius: calc(var(--radius-card) - 1px);
+  background: linear-gradient(145deg, rgba(28, 16, 45, 0.88), rgba(9, 9, 15, 0.94));
+}
+
+.nc-glow-purple {
+  box-shadow: var(--glow-purple);
+}
+
+.nc-glow-lime {
+  box-shadow: var(--glow-lime);
+}
+
+.nc-text-glow-purple {
+  text-shadow: 0 0 20px rgba(168, 85, 247, 0.45);
+}
+
+/* Standard buttons (12px) */
+.nc-btn {
+  border-radius: var(--radius-button);
+  transition:
+    transform var(--nc-duration) var(--nc-ease),
+    box-shadow var(--nc-duration) var(--nc-ease),
+    background-color var(--nc-duration) var(--nc-ease),
+    border-color var(--nc-duration) var(--nc-ease),
+    filter var(--nc-duration) var(--nc-ease);
+}
+
+/* Primary CTAs (15px) */
+.nc-btn-primary {
+  border-radius: var(--radius-cta);
+  background: linear-gradient(135deg, #9333ea, #7c3aed);
+  border: 1px solid rgba(192, 132, 252, 0.25);
+  box-shadow: 0 6px 28px rgba(168, 85, 247, 0.22);
+}
+
+.nc-btn-primary:hover {
+  filter: brightness(1.06);
+  box-shadow: var(--glow-purple-hover);
+}
+
+.nc-btn-ghost {
+  border-radius: var(--radius-button);
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  background: rgba(168, 85, 247, 0.05);
+}
+
+.nc-btn-ghost:hover {
+  background: rgba(168, 85, 247, 0.12);
+  border-color: rgba(168, 85, 247, 0.5);
+}
+
+/* Cards & content blocks (15px) */
+.nc-card {
+  border-radius: var(--radius-card);
+  background: var(--glass-bg);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--glass-border);
+  transition:
+    border-color var(--nc-duration) var(--nc-ease),
+    box-shadow var(--nc-duration) var(--nc-ease),
+    transform var(--nc-duration) var(--nc-ease),
+    background-color var(--nc-duration) var(--nc-ease);
+}
+
+.nc-card:hover {
+  border-color: var(--glass-border-hover);
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.1);
+}
+
+.nc-hero {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 80px rgba(0, 0, 0, 0.35);
+}
+
+.nc-hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nc-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.nc-mesh-bg {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(168, 85, 247, 0.13), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(163, 230, 53, 0.055), transparent),
+    var(--nc-black);
+}
+
+.nc-auth-page {
+  background: var(--nc-black);
+}
+
+.nc-auth-field {
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition:
+    border-color var(--nc-duration) var(--nc-ease),
+    box-shadow var(--nc-duration) var(--nc-ease),
+    background-color var(--nc-duration) var(--nc-ease);
+}
+
+.nc-auth-field:focus-within {
+  border-color: rgba(168, 85, 247, 0.45);
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.12), 0 0 24px rgba(168, 85, 247, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.nc-auth-input {
+  border-radius: var(--radius-control);
+  background: transparent;
+}
+
+.nc-auth-input:-webkit-autofill,
+.nc-auth-input:-webkit-autofill:hover,
+.nc-auth-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px rgba(20, 20, 31, 0.95) inset !important;
+  -webkit-text-fill-color: #fafafa !important;
+  caret-color: #fafafa;
+  border-radius: var(--radius-control);
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+.nc-auth-dialog::backdrop {
+  background: rgba(4, 4, 8, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: opacity var(--nc-duration) var(--nc-ease);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(10px);
+  transition: opacity var(--nc-duration) var(--nc-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-btn,
+  .nc-card,
+  .nc-control,
+  .nc-glass,
+  .nc-glass-strong,
+  .nc-gradient-border {
+    transition: none;
+  }
+}

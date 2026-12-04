@@ -1,0 +1,354 @@
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
+
+const accounts: string[] = [];
+test.afterEach(async () => {
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    for (const email of accounts.splice(0)) await db.query('DELETE FROM "user" WHERE email = $1', [email]);
+  } finally { await db.end(); }
+});
+
+async function openForm(page: Page, mode: "Sign In" | "Sign Up") {
+  await page.goto(mode === "Sign In" ? "/sign-in" : "/sign-up");
+  return page.getByRole("dialog");
+}
+
+async function navigateTo(page: Page, label: string) {
+  const sidebarNav = () =>
+    page.getByRole("complementary", { name: "Workspace navigation" }).getByRole("button", { name: label, exact: true });
+
+  let navItem = sidebarNav();
+  if (!(await navItem.isVisible().catch(() => false))) {
+    const openMenu = page.getByRole("button", { name: "Open menu", exact: true });
+    await expect(openMenu).toBeVisible();
+    await openMenu.click();
+    await expect(page.getByRole("button", { name: "Close menu", exact: true })).toBeVisible();
+    navItem = sidebarNav();
+    await expect(navItem).toBeVisible();
+  }
+  try {
+    await navItem.scrollIntoViewIfNeeded({ timeout: 8000 });
+  } catch {
+    /* WebKit may report animated sidebar nodes as unstable */
+  }
+  await navItem.click({ force: true, timeout: 15000 });
+}
+
+async function register(page: Page) {
+  const email = `browser-${randomUUID()}@example.com`;
+  const password = randomUUID();
+  const name = "Alex Browser Tester";
+  accounts.push(email);
+  const dialog = await openForm(page, "Sign Up");
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByLabel("Email", { exact: true }).fill(email);
+  await dialog.getByLabel("Password", { exact: true }).fill(password);
+  await dialog.getByLabel("Confirm password", { exact: true }).fill(password);
+  await dialog.getByRole("button", { name: "Sign Up", exact: true }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+  return { email, password, name };
+}
+
+async function api(
+  page: Page,
+  method: string,
+  path: string,
+  body?: Record<string, unknown>
+) {
+  return page.evaluate(async ({ method, path, body }) => {
+    const response = await fetch(path, {
+      method,
+      headers: body ? { "content-type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: response.status, body: await response.json() };
+  }, { method, path, body });
+}
+
+test("guests see the demo dashboard and authentication is required for restricted sections", async ({ page, request }) => {
+  for (const path of ["/", "/dashboard"]) {
+    const response = await request.get(path);
+    const body = await response.text();
+    expect(body).toContain("Total Products");
+    expect(body).toContain("2,845");
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Performance Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Predictive Analytics" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Artificial Intelligence Modules" })).toBeVisible();
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    await expect(page.locator("aside").getByRole("navigation")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign In", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign Up", exact: true })).toBeVisible();
+    await expect(page.getByText("Guest access", { exact: true })).toBeVisible();
+  }
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign In", exact: true }).click();
+  await expect(page).toHaveURL("/sign-in");
+  await expect(page.getByRole("dialog", { name: "Welcome back" })).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign Up", exact: true }).click();
+  await expect(page).toHaveURL("/sign-up");
+  await expect(page.getByRole("dialog", { name: "Create your account" })).toBeVisible();
+  await page.goto("/");
+
+  const sessionResponse = await request.get("/api/auth/get-session");
+  expect(await sessionResponse.json()).toBeNull();
+  for (const path of [
+    "/api/products",
+    "/api/customers",
+    "/api/orders",
+    "/api/analytics/sales",
+    "/api/recommendations",
+    "/api/datasets",
+  ]) {
+    expect((await request.get(path)).status()).toBe(401);
+  }
+  expect((await request.post("/api/ai/visual-search")).status()).toBe(401);
+  const healthResponse = await request.get("/api/system/health");
+  expect(healthResponse.status()).toBe(200);
+  expect(await healthResponse.json()).toMatchObject({
+    database: "online",
+    aiEngine: "online",
+  });
+
+  for (const feature of ["Products", "Analytics", "AI Recommendations", "Datasets", "Settings"]) {
+    await navigateTo(page, feature);
+    const dialog = page.getByRole("dialog", { name: "Welcome back" });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL("/sign-in");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL("/");
+  }
+});
+
+test("signup, owner-scoped commerce APIs, persistence, logout, back navigation and signin", async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => {
+    if (error.message.includes("access control checks")) return;
+    errors.push(error.message);
+  });
+  const { email, password, name } = await register(page);
+  const productResult = await api(page, "POST", "/api/products", {
+    name: "E2E Jacket",
+    sku: `JACKET-${randomUUID()}`,
+    price: 5.25,
+    stock: 5,
+    category: "Outerwear",
+  });
+  expect(productResult.status).toBe(201);
+  const product = productResult.body as { id: string; stock: number };
+  const productPatch = await api(page, "PATCH", `/api/products/${product.id}`, { name: "Updated E2E Jacket" });
+  expect(productPatch.status).toBe(200);
+  expect((productPatch.body as { name: string }).name).toBe("Updated E2E Jacket");
+  const productList = await api(page, "GET", "/api/products?page=1&limit=5&category=Outerwear");
+  expect(productList.status).toBe(200);
+  expect((productList.body as { pagination: { total: number } }).pagination.total).toBe(1);
+  const spareProductResult = await api(page, "POST", "/api/products", {
+    name: "E2E Scarf",
+    sku: `SCARF-${randomUUID()}`,
+    price: 3,
+    stock: 4,
+    category: "Accessories",
+  });
+  expect(spareProductResult.status).toBe(201);
+  const spareProduct = spareProductResult.body as { id: string };
+
+  const customerResult = await api(page, "POST", "/api/customers", {
+    name: "E2E Customer",
+    email: `customer-${randomUUID()}@example.com`,
+  });
+  expect(customerResult.status).toBe(201);
+  const customer = customerResult.body as { id: string };
+  expect((await api(page, "PATCH", `/api/customers/${customer.id}`, { company: "NEUROCART Tests" })).status).toBe(200);
+
+  const orderResult = await api(page, "POST", "/api/orders", {
+    customerId: customer.id,
+    currency: "USD",
+    items: [{ productId: product.id, quantity: 2 }],
+  });
+  expect(orderResult.status).toBe(201);
+  const order = orderResult.body as { id: string; total: string; status: string };
+  expect(Number(order.total)).toBe(10.5);
+  expect((await api(page, "GET", `/api/orders/${order.id}`)).status).toBe(200);
+  expect((await api(page, "GET", "/api/analytics/sales")).status).toBe(200);
+  const recommendations = await api(page, "GET", `/api/recommendations?customerId=${customer.id}`);
+  expect(recommendations.status).toBe(200);
+  expect((recommendations.body as Array<{ id: string }>).some((item) => item.id === product.id)).toBe(false);
+  expect((recommendations.body as Array<{ id: string }>).some((item) => item.id === spareProduct.id)).toBe(true);
+  expect((recommendations.body as Array<{ id: string; score: number }>).find((item) => item.id === spareProduct.id)?.score).toEqual(expect.any(Number));
+
+  await navigateTo(page, "Products");
+  await expect(page.getByRole("heading", { name: "Your Products" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Updated E2E Jacket" })).toBeVisible();
+  await page.getByLabel("Product name").fill("Dashboard Product");
+  await page.getByLabel("Product SKU").fill(`DASH-${randomUUID()}`);
+  await page.getByLabel("Product price").fill("12.50");
+  await page.getByLabel("Product stock").fill("3");
+  await page.getByRole("button", { name: "Add product" }).click();
+  await expect(page.getByRole("cell", { name: "Dashboard Product" })).toBeVisible();
+
+  await navigateTo(page, "AI Recommendations");
+  await expect(page.getByRole("heading", { name: "AI Recommendations" })).toBeVisible();
+  await expect(page.getByText("E2E Scarf", { exact: true })).toBeVisible();
+  await page.getByLabel("Personalize for a customer").selectOption({ label: "E2E Customer" });
+  await expect(page.getByText("Updated E2E Jacket", { exact: true })).toHaveCount(0);
+  await navigateTo(page, "Visual Search");
+  await expect(page.getByRole("heading", { name: "Visual Search" })).toBeVisible();
+  await page.route("**/api/ai/visual-search", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      model: "ResNet18",
+      totalResults: 1,
+      results: [{ product: "similar-jacket", image: "similar-jacket.png", similarity: 92.4 }],
+    }),
+  }));
+  await page.locator("#visual-search-image").setInputFiles({
+    name: "query.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jC9sAAAAASUVORK5CYII=", "base64"),
+  });
+  await page.getByRole("button", { name: "Find similar products" }).click();
+  await expect(page.getByText("similar-jacket", { exact: true })).toBeVisible();
+  expect((await api(page, "PATCH", `/api/orders/${order.id}`, { status: "CANCELLED" })).status).toBe(200);
+  const cancelledList = await api(page, "GET", "/api/orders?status=CANCELLED&page=1&limit=10");
+  expect((cancelledList.body as { pagination: { total: number } }).pagination.total).toBe(1);
+  const restoredProduct = await api(page, "GET", `/api/products/${product.id}`);
+  expect((restoredProduct.body as { stock: number }).stock).toBe(5);
+  expect((await api(page, "DELETE", `/api/products/${product.id}`)).status).toBe(409);
+  expect((await api(page, "DELETE", `/api/orders/${order.id}`)).status).toBe(200);
+  expect((await api(page, "DELETE", `/api/products/${product.id}`)).status).toBe(200);
+  expect((await api(page, "DELETE", `/api/products/${spareProduct.id}`)).status).toBe(200);
+  expect((await api(page, "DELETE", `/api/customers/${customer.id}`)).status).toBe(200);
+
+  const datasetResult = await api(page, "POST", "/api/datasets", {
+    name: "E2E dataset",
+    rowCount: 3,
+    metadata: { origin: "playwright" },
+  });
+  expect(datasetResult.status).toBe(201);
+  const dataset = datasetResult.body as { id: string };
+  expect((await api(page, "GET", "/api/datasets?page=1&limit=10")).status).toBe(200);
+  expect((await api(page, "PATCH", `/api/datasets/${dataset.id}`, { rowCount: 4 })).status).toBe(200);
+  expect((await api(page, "DELETE", `/api/datasets/${dataset.id}`)).status).toBe(200);
+  expect((await api(page, "GET", "/api/system/health")).status).toBe(200);
+  expect((await api(page, "DELETE", `/api/products/${product.id}`)).status).toBe(404);
+
+  await expect(page.locator("header").getByText(name, { exact: true })).toHaveText(name);
+  await expect(page.getByText("Admin", { exact: true })).toHaveCount(0);
+  await expect(page.locator("aside").getByText(email, { exact: true })).toHaveText(email);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Daily Orders" })).toBeVisible();
+  await expect(page.getByText("Live account data")).toBeVisible();
+  await page.goto("/dashboard");
+  await page.goto("/");
+  const secondTab = await context.newPage();
+  await secondTab.goto("/dashboard");
+  await expect(secondTab.getByRole("button", { name: "Sign Out" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page).toHaveURL("/");
+  await secondTab.reload();
+  await expect(secondTab.getByRole("link", { name: "Sign In", exact: true })).toBeVisible();
+  await expect(secondTab.getByText("Performance Overview")).toBeVisible();
+  await secondTab.close();
+  await page.goBack();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(page.getByRole("link", { name: "Sign Up", exact: true })).toBeVisible();
+  const dialog = await openForm(page, "Sign In");
+  await dialog.getByLabel("Email", { exact: true }).fill(email);
+  await dialog.getByLabel("Password", { exact: true }).fill(password);
+  await dialog.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await expect(page.locator("header").getByText(name, { exact: true })).toHaveText(name);
+  expect(errors).toEqual([]);
+});
+
+test("required, email, password and whitespace-name validation; accessible modal", async ({ page }) => {
+  const providerRequests: string[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith("/api/auth/providers")) providerRequests.push(request.url());
+  });
+  const dialog = await openForm(page, "Sign Up");
+  const submit = dialog.getByRole("button", { name: "Sign Up", exact: true });
+  await submit.click();
+  await expect(dialog.getByLabel("Name", { exact: true })).toBeFocused();
+  await dialog.getByLabel("Name", { exact: true }).fill("Test User");
+  await dialog.getByLabel("Email", { exact: true }).fill("invalid");
+  await submit.click();
+  expect(await dialog.getByLabel("Email", { exact: true }).evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).toBe(true);
+  await dialog.getByLabel("Email", { exact: true }).fill("validation@example.com");
+  await dialog.getByLabel("Password", { exact: true }).pressSequentially("short");
+  await submit.click();
+  expect(await dialog.getByLabel("Password", { exact: true }).evaluate((el: HTMLInputElement) => el.validity.tooShort)).toBe(true);
+  const signupPassword = randomUUID();
+  await dialog.getByLabel("Password", { exact: true }).fill(signupPassword);
+  await dialog.getByLabel("Confirm password", { exact: true }).fill(signupPassword);
+  await dialog.getByLabel("Name", { exact: true }).fill("   ");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Please enter your name.");
+  await expect(dialog.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+  expect(providerRequests).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: "Sign Up", exact: true })).toBeVisible();
+});
+
+test("invalid credentials and network failure show recoverable errors", async ({ page }) => {
+  const { email } = await register(page);
+  await page.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page).toHaveURL("/");
+  const dialog = await openForm(page, "Sign In");
+  await dialog.getByLabel("Email", { exact: true }).fill(email);
+  await dialog.getByLabel("Password", { exact: true }).fill(randomUUID());
+  const submit = dialog.getByRole("button", { name: "Sign In", exact: true });
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await expect(page).toHaveURL("/sign-in");
+  await page.route("**/api/auth/sign-in/email", route => route.abort("failed"));
+  await submit.click();
+  await expect(dialog.getByText("Unable to connect. Please try again.", { exact: true })).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await page.unroute("**/api/auth/sign-in/email");
+});
+
+test("responsive layouts and failed logout preserve session", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const { email } = await register(page);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await navigateTo(page, "Overview");
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Close menu", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("complementary", { name: "Workspace navigation" }).getByText(email, { exact: true })
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Close menu", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeVisible();
+    await navigateTo(page, "Products");
+  }
+  await page.screenshot({ path: testInfo.outputPath("dashboard.png"), fullPage: true });
+  await page.keyboard.press("Escape");
+  if (await page.getByRole("button", { name: "Close menu", exact: true }).isVisible().catch(() => false)) {
+    await page.getByRole("button", { name: "Close menu", exact: true }).click();
+  }
+  await page.route("**/api/auth/sign-out", route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "Temporary failure" }) }));
+  await page.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page.locator("header").getByRole("alert")).toHaveText("Unable to sign out. Try again.");
+  await expect(page.getByRole("button", { name: "Sign Out" })).toBeEnabled();
+  await page.unroute("**/api/auth/sign-out");
+  await page.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page).toHaveURL("/");
+});
