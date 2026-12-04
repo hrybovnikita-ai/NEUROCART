@@ -7,9 +7,10 @@ import AuthModal from "@/components/auth/AuthModal";
 interface AuthPageProps {
   mode: "signin" | "signup";
   googleOAuthEnabled: boolean;
+  passwordResetEnabled: boolean;
 }
 
-export default function AuthPage({ mode, googleOAuthEnabled }: AuthPageProps) {
+export default function AuthPage({ mode, googleOAuthEnabled, passwordResetEnabled }: AuthPageProps) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
 
@@ -60,6 +61,7 @@ export default function AuthPage({ mode, googleOAuthEnabled }: AuthPageProps) {
         <AuthModal
           mode={mode}
           googleOAuthEnabled={googleOAuthEnabled}
+          passwordResetEnabled={passwordResetEnabled}
           onClose={() => router.replace("/")}
         />
       </div>

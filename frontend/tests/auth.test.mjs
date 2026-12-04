@@ -66,6 +66,13 @@ test("production authentication lifecycle and request validation", { timeout: 90
     await t.test("Google sign-in is unavailable without credentials", async () => {
       assert.ok((await post("sign-in/social", { provider: "google", callbackURL: "/" })).status >= 400);
     });
+    await t.test("password reset is disabled without email delivery", async () => {
+      const response = await post("request-password-reset", {
+        email: "reset@example.com",
+        redirectTo: `${base}/sign-in`,
+      });
+      assert.ok(response.status >= 400);
+    });
   } finally {
     await db.query('DELETE FROM "user" WHERE email = $1', [email]);
     await db.end();

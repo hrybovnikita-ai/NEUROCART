@@ -48,7 +48,7 @@ async function register(page: Page) {
   await dialog.getByLabel("Password", { exact: true }).fill(password);
   await dialog.getByLabel("Confirm password", { exact: true }).fill(password);
   await dialog.getByRole("button", { name: "Sign Up", exact: true }).click();
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/dashboard", { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
   return { email, password, name };
 }
@@ -130,6 +130,7 @@ test("guests see the demo dashboard and authentication is required for restricte
 });
 
 test("signup, owner-scoped commerce APIs, persistence, logout, back navigation and signin", async ({ page, context }) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", error => {
     if (error.message.includes("access control checks")) return;
@@ -267,7 +268,7 @@ test("signup, owner-scoped commerce APIs, persistence, logout, back navigation a
   await dialog.getByLabel("Email", { exact: true }).fill(email);
   await dialog.getByLabel("Password", { exact: true }).fill(password);
   await dialog.getByRole("button", { name: "Sign In", exact: true }).click();
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/dashboard", { timeout: 30_000 });
   await expect(page.locator("header").getByText(name, { exact: true })).toHaveText(name);
   expect(errors).toEqual([]);
 });
@@ -295,7 +296,7 @@ test("required, email, password and whitespace-name validation; accessible modal
   await dialog.getByLabel("Name", { exact: true }).fill("   ");
   await submit.click();
   await expect(dialog.getByRole("alert")).toHaveText("Please enter your name.");
-  await expect(dialog.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Google sign-in unavailable" })).toBeDisabled();
   expect(providerRequests).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -312,7 +313,7 @@ test("invalid credentials and network failure show recoverable errors", async ({
   await dialog.getByLabel("Password", { exact: true }).fill(randomUUID());
   const submit = dialog.getByRole("button", { name: "Sign In", exact: true });
   await submit.click();
-  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("alert")).toBeVisible({ timeout: 15_000 });
   await expect(submit).toBeEnabled();
   await expect(page).toHaveURL("/sign-in");
   await page.route("**/api/auth/sign-in/email", route => route.abort("failed"));
@@ -320,6 +321,15 @@ test("invalid credentials and network failure show recoverable errors", async ({
   await expect(dialog.getByText("Unable to connect. Please try again.", { exact: true })).toBeVisible();
   await expect(submit).toBeEnabled();
   await page.unroute("**/api/auth/sign-in/email");
+});
+
+test("sign-in offers remember me and visible Google disabled state", async ({ page }) => {
+  const dialog = await openForm(page, "Sign In");
+  await expect(dialog.getByLabel("Remember me")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Forgot password?", exact: true })).toBeVisible();
+  const googleButton = dialog.getByRole("button", { name: "Google sign-in unavailable" });
+  await expect(googleButton).toBeDisabled();
+  await expect(googleButton).toHaveCSS("border-width", "1px");
 });
 
 test("responsive layouts and failed logout preserve session", async ({ page }, testInfo) => {

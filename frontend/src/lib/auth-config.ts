@@ -1,3 +1,4 @@
-export const googleOAuthEnabled = Boolean(
-  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-);
+import { isGoogleOAuthEnabled, isPasswordResetEnabled } from "@/lib/auth-capabilities";
+
+export const googleOAuthEnabled = isGoogleOAuthEnabled();
+export const passwordResetEnabled = isPasswordResetEnabled();
