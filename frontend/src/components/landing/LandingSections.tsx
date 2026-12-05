@@ -63,10 +63,12 @@ export default function LandingSections({
   const reducedMotion = useReducedMotion();
 
   const reveal = {
-    initial: reducedMotion ? (false as const) : { opacity: 0, y: 20 },
+    initial: reducedMotion ? (false as const) : { opacity: 0, y: 18 },
     whileInView: { opacity: 1, y: 0 },
     viewport: { once: true, amount: 0.1 },
-    transition: { duration: reducedMotion ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] as const },
+    transition: reducedMotion
+      ? { duration: 0 }
+      : { type: "spring" as const, stiffness: 320, damping: 28, mass: 0.7 },
   };
 
   const benefits = [
@@ -108,7 +110,7 @@ export default function LandingSections({
   ];
 
   const cardClass =
-    "nc-card min-w-0 p-6 hover:shadow-[0_0_32px_rgba(168,85,247,0.12)] md:p-8";
+    "nc-card min-w-0 rounded-[16px] p-6 hover:shadow-[0_0_28px_rgba(168,85,247,0.12)] md:p-7";
 
   return (
     <div className="space-y-20 py-12 md:space-y-28 min-[1920px]:space-y-32">

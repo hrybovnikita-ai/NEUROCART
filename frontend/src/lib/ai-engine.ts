@@ -1,13 +1,40 @@
 import { z, type ZodType } from "zod";
 import { ApiError } from "@/lib/api/http";
+import { scopesForAiPath, serviceAuthHeaders } from "@/lib/service-jwt";
+
+const modelStateSchema = z.enum([
+  "ready",
+  "unavailable",
+  "weights-download-on-first-use",
+  "on-demand",
+]);
 
 const engineHealthSchema = z.object({
   status: z.enum(["ok", "degraded"]),
   engine: z.string(),
   models: z.object({
-    recommendations: z.enum(["ready", "unavailable"]),
-    visualSearch: z.enum(["ready", "weights-download-on-first-use"]),
+    recommendations: modelStateSchema,
+    visualSearch: modelStateSchema,
+    insights: modelStateSchema.optional(),
+    inventory: modelStateSchema.optional(),
+    monitoring: modelStateSchema.optional(),
+    churn: modelStateSchema.optional(),
+    trainingStudio: modelStateSchema.optional(),
   }),
+  monitoring: z.object({
+    requestsTotal: z.number(),
+    errorsTotal: z.number(),
+    errorRate: z.number(),
+    avgLatencyMs: z.number(),
+    routes: z.record(
+      z.string(),
+      z.object({
+        count: z.number(),
+        errors: z.number(),
+        avgLatencyMs: z.number(),
+      }),
+    ),
+  }).optional(),
 });
 
 export type AIEngineHealth = z.infer<typeof engineHealthSchema>;
@@ -17,9 +44,8 @@ function engineEndpoint(path: string): URL {
   if (!["http:", "https:"].includes(base.protocol)) {
     throw new ApiError(503, "ai_engine_unavailable", "Local AI Engine is unavailable.");
   }
-  base.pathname = `${base.pathname.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
-  base.search = "";
-  return base;
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return new URL(normalized, base);
 }
 
 export async function callAIEngine<T>(
@@ -27,11 +53,14 @@ export async function callAIEngine<T>(
   init: RequestInit,
   responseSchema: ZodType<T>,
   timeoutMs = 15_000,
+  subject?: string,
 ): Promise<T> {
   let response: Response;
   try {
+    const headers = serviceAuthHeaders(scopesForAiPath(path), init.headers, subject);
     response = await fetch(engineEndpoint(path), {
       ...init,
+      headers,
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),
     });

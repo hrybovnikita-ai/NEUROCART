@@ -1,7 +1,9 @@
 import logging
 import tempfile
 from contextlib import asynccontextmanager
+from functools import wraps
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated
 
 import torch
@@ -21,12 +23,19 @@ from models.visual_search import (
 )
 
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse
 
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from churn import predict_churn, train_churn
 from insights import customer_segments, demand_forecast, sales_anomalies
+from inventory_intel import predict_inventory
+from monitoring import monitor
 from predict import load_model, predict
+from train_service import evaluate_recommendations, train_recommendations
+from service_auth import enforce_service_jwt
+from supervised_routes import router as supervised_router
 
 from schemas import (
     RecommendationRequest,
@@ -57,6 +66,31 @@ SUPPORTED_IMAGE_TYPES = SUPPORTED_IMAGES
 logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger("neurocart")
+
+
+def record_route(route: str):
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            started = perf_counter()
+            ok = True
+            detail = None
+            try:
+                return func(*args, **kwargs)
+            except HTTPException as error:
+                ok = False
+                detail = str(error.detail)
+                raise
+            except Exception as error:
+                ok = False
+                detail = error.__class__.__name__
+                raise
+            finally:
+                monitor.record(route, (perf_counter() - started) * 1000, ok=ok, detail=detail)
+
+        return wrapper
+
+    return decorator
 
 
 # ==========================================
@@ -117,6 +151,17 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def internal_service_jwt_middleware(request: Request, call_next):
+    try:
+        await enforce_service_jwt(request)
+    except HTTPException as error:
+        return JSONResponse(status_code=error.status_code, content={"detail": error.detail})
+    return await call_next(request)
+
+app.include_router(supervised_router)
+
+
 # ==========================================
 # ROOT ENDPOINT
 # ==========================================
@@ -157,7 +202,13 @@ def public_health(request: Request):
                 if cached_resnet18_weights()
                 else "weights-download-on-first-use"
             ),
+            "insights": "ready",
+            "inventory": "ready",
+            "monitoring": "ready",
+            "churn": "ready",
+            "trainingStudio": "ready",
         },
+        "monitoring": monitor.summary(),
     }
 
 
@@ -220,11 +271,25 @@ def get_models(request: Request):
                 "name": "Customer Insights",
                 "framework": "NumPy k-means and z-score",
                 "status": "ready"
+            },
+            {
+                "id": "churn-prediction",
+                "name": "Customer Churn Prediction",
+                "framework": "PyTorch",
+                "architecture": "MLP",
+                "status": "ready"
+            },
+            {
+                "id": "training-studio",
+                "name": "Model Training Studio",
+                "framework": "PyTorch",
+                "status": "ready"
             }
         ]
     }
 
 
+@record_route("recommendations")
 def score_products(
     payload: RecommendationRequest,
     request: Request,
@@ -313,30 +378,49 @@ async def local_visual_search(
             detail="The image exceeds the 8 MB limit."
         )
 
+    started = perf_counter()
     try:
-
         results = search_similar_image_bytes(image_bytes, top_k)
-
+        monitor.record(
+            "visual-search",
+            (perf_counter() - started) * 1000,
+            ok=True,
+        )
     except FileNotFoundError as error:
-
+        monitor.record(
+            "visual-search",
+            (perf_counter() - started) * 1000,
+            ok=False,
+            detail=str(error),
+        )
         raise HTTPException(
             status_code=503,
             detail=str(error)
         ) from error
-
     except ValueError as error:
-
+        monitor.record(
+            "visual-search",
+            (perf_counter() - started) * 1000,
+            ok=False,
+            detail=str(error),
+        )
         raise HTTPException(
             status_code=400,
             detail=str(error)
         ) from error
 
+    enriched = [
+        {**item, "confidence": item.get("similarity")}
+        for item in results
+    ]
+    top_confidence = enriched[0]["confidence"] if enriched else 0
     return {
         "engine": "NEUROCART Local AI Engine",
         "model": "ResNet18",
         "framework": "PyTorch",
-        "totalResults": len(results),
-        "results": results,
+        "totalResults": len(enriched),
+        "confidence": top_confidence,
+        "results": enriched,
     }
 
 
@@ -447,21 +531,151 @@ class SeriesRequest(BaseModel):
 
 class SegmentRequest(BaseModel):
     points: list[list[float]] = Field(min_length=0, max_length=500)
+    clusters: int = Field(default=2, ge=2, le=8)
+
+
+class InventoryItemRequest(BaseModel):
+    id: str
+    name: str
+    sku: str
+    stock: int = Field(ge=0)
+    units_sold_30d: float = Field(ge=0, default=0)
+
+
+class InventoryRequest(BaseModel):
+    items: list[InventoryItemRequest] = Field(max_length=500)
+    horizon_days: int = Field(default=14, ge=1, le=90)
+    lead_time_days: int = Field(default=7, ge=1, le=60)
+
+
+@app.get("/api/monitoring/metrics")
+def monitoring_metrics():
+    return monitor.summary()
+
+
+@app.get("/api/monitoring/history")
+def monitoring_history(limit: int = Query(default=50, ge=1, le=200)):
+    return {"items": monitor.history(limit)}
 
 
 @app.post("/insights/forecast")
+@record_route("insights/forecast")
 def insights_forecast(payload: SeriesRequest):
     return demand_forecast(payload.values, payload.horizon)
 
 
 @app.post("/insights/segments")
+@record_route("insights/segments")
 def insights_segments(payload: SegmentRequest):
-    return customer_segments(payload.points)
+    return customer_segments(payload.points, payload.clusters)
 
 
 @app.post("/insights/anomalies")
+@record_route("insights/anomalies")
 def insights_anomalies(payload: SeriesRequest):
     return sales_anomalies(payload.values)
+
+
+@app.post("/insights/inventory")
+@record_route("insights/inventory")
+def insights_inventory(payload: InventoryRequest):
+    return predict_inventory(
+        [item.model_dump() for item in payload.items],
+        horizon_days=payload.horizon_days,
+        lead_time_days=payload.lead_time_days,
+    )
+
+
+class TrainRequest(BaseModel):
+    epochs: int = Field(default=40, ge=5, le=200)
+    samples: int = Field(default=600, ge=100, le=5000)
+    features: list[list[float]] | None = Field(
+        default=None,
+        description="Optional Nx4 feature rows derived from the merchant catalog.",
+    )
+
+
+@app.get("/evaluate/recommendations")
+@record_route("evaluate/recommendations")
+def evaluate_recommendation_model():
+    return evaluate_recommendations()
+
+
+@app.post("/train/recommendations")
+@record_route("train/recommendations")
+def train_recommendation_model(payload: TrainRequest, request: Request):
+    result = train_recommendations(
+        epochs=payload.epochs,
+        samples=payload.samples,
+        feature_rows=payload.features,
+    )
+    try:
+        load_model.cache_clear()
+        request.app.state.recommendation_model = load_model()
+    except Exception:
+        logger.exception("Unable to reload recommendation weights after training")
+    return result
+
+
+class ChurnCustomer(BaseModel):
+    id: str | None = None
+    name: str | None = None
+    orders: float = Field(default=0, ge=0)
+    revenue: float = Field(default=0, ge=0)
+    daysSinceLastOrder: float = Field(default=90, ge=0)
+    tenureDays: float = Field(default=30, ge=0)
+
+
+class ChurnRequest(BaseModel):
+    customers: list[ChurnCustomer] = Field(default_factory=list, max_length=500)
+
+
+class ChurnTrainRequest(BaseModel):
+    epochs: int = Field(default=40, ge=5, le=200)
+    samples: int = Field(default=400, ge=100, le=5000)
+    seed: int = Field(default=7, ge=0, le=10_000)
+
+
+class StudioTrainRequest(BaseModel):
+    model: str = Field(default="recommendations")
+    epochs: int = Field(default=40, ge=5, le=200)
+    samples: int = Field(default=600, ge=100, le=5000)
+    features: list[list[float]] | None = None
+    seed: int = Field(default=42, ge=0, le=10_000)
+
+
+@app.post("/insights/churn")
+@record_route("insights/churn")
+def insights_churn(payload: ChurnRequest):
+    return predict_churn([item.model_dump() for item in payload.customers])
+
+
+@app.post("/train/churn")
+@record_route("train/churn")
+def train_churn_model(payload: ChurnTrainRequest):
+    return train_churn(samples=payload.samples, epochs=payload.epochs, seed=payload.seed)
+
+
+@app.post("/train/studio")
+@record_route("train/studio")
+def train_studio(payload: StudioTrainRequest, request: Request):
+    model_key = payload.model.strip().lower()
+    if model_key in {"recommendations", "recommendation"}:
+        result = train_recommendations(
+            epochs=payload.epochs,
+            samples=payload.samples,
+            feature_rows=payload.features,
+        )
+        try:
+            load_model.cache_clear()
+            request.app.state.recommendation_model = load_model()
+        except Exception:
+            logger.exception("Unable to reload recommendation weights after studio training")
+        return {"modelKey": "recommendations", **result}
+    if model_key in {"churn", "churn-prediction"}:
+        result = train_churn(samples=payload.samples, epochs=payload.epochs, seed=payload.seed)
+        return {"modelKey": "churn", **result}
+    raise HTTPException(status_code=400, detail="Unsupported studio model. Use recommendations or churn.")
 
 
 # ==========================================

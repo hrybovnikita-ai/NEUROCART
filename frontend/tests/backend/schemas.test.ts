@@ -20,6 +20,12 @@ describe("API schemas", () => {
       stock: -1,
     });
     expect(result.success).toBe(false);
+    expect(productCreateSchema.safeParse({
+      name: "Jacket",
+      sku: "JACKET-2",
+      price: 12.999,
+      stock: 1,
+    }).success).toBe(false);
   });
 
   it("requires unique order product lines with positive quantities", () => {

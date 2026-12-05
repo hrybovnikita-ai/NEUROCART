@@ -61,7 +61,19 @@ export async function updateProduct(
 }
 
 export async function deleteProduct(ownerId: string, id: string) {
-  const result = await prisma.product.deleteMany({ where: { id, ownerId } });
-  if (result.count === 0) throw new ApiError(404, "not_found", "Product was not found.");
+  const product = await prisma.product.findFirst({
+    where: { id, ownerId },
+    select: { id: true },
+  });
+  if (!product) throw new ApiError(404, "not_found", "Product was not found.");
+
+  const referencedByOrders = await prisma.orderItem.count({
+    where: { ownerId, productId: id },
+  });
+  if (referencedByOrders > 0) {
+    throw new ApiError(409, "conflict", "This product is referenced by orders and cannot be deleted.");
+  }
+
+  await prisma.product.delete({ where: { ownerId_id: { ownerId, id } } });
   return { deleted: true };
 }

@@ -41,3 +41,11 @@ This runs `prisma migrate deploy` against `CLOUD_DATABASE_URL` only. No reset, n
 ## AI engine
 
 The Python FastAPI service runs separately (local/Docker). Vercel hosts the Next.js app only; configure `AI_ENGINE_URL` when you host the engine elsewhere.
+
+## Local Docker reference
+
+`docker-compose.yml` documents the existing `neurocart-db` service on port `5434`. Use `scripts/check-db.ps1` to verify an already-created container without recreating volumes.
+
+## CI
+
+GitHub Actions workflow `.github/workflows/ci.yml` runs typecheck, lint, build, Vitest, Better Auth integration, and Python AI tests against a disposable PostgreSQL service. Playwright E2E remains a local gate before release.

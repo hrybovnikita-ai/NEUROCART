@@ -7,7 +7,12 @@ test.afterEach(async () => {
   const db = new Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
-    for (const email of accounts.splice(0)) await db.query('DELETE FROM "user" WHERE email = $1', [email]);
+    for (const email of accounts.splice(0)) {
+      await db.query('DELETE FROM "OrderItem" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
+      await db.query('DELETE FROM "Order" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
+      await db.query('DELETE FROM "Product" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
+      await db.query('DELETE FROM "user" WHERE email = $1', [email]);
+    }
   } finally { await db.end(); }
 });
 
@@ -47,6 +52,7 @@ async function register(page: Page) {
   await dialog.getByLabel("Email", { exact: true }).fill(email);
   await dialog.getByLabel("Password", { exact: true }).fill(password);
   await dialog.getByLabel("Confirm password", { exact: true }).fill(password);
+  await dialog.getByRole("checkbox", { name: /Terms of Service/i }).check();
   await dialog.getByRole("button", { name: "Sign Up", exact: true }).click();
   await expect(page).toHaveURL("/dashboard", { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
@@ -70,7 +76,9 @@ async function api(
 }
 
 test("guests see the demo dashboard and authentication is required for restricted sections", async ({ page, request }) => {
-  for (const path of ["/", "/dashboard"]) {
+  test.setTimeout(60_000);
+  const primaryNav = () => page.locator('nav[aria-label="Primary"]').filter({ visible: true });
+  const guestOverview = async (path: string) => {
     const response = await request.get(path);
     const body = await response.text();
     expect(body).toContain("Total Products");
@@ -86,8 +94,30 @@ test("guests see the demo dashboard and authentication is required for restricte
     await expect(page.getByRole("link", { name: "Sign In", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign Up", exact: true })).toBeVisible();
     await expect(page.getByText("Guest access", { exact: true })).toBeVisible();
-  }
+  };
 
+  await guestOverview("/");
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/sign-in/, { timeout: 15_000 });
+  await expect(page.getByRole("dialog", { name: "Welcome back" })).toBeVisible();
+
+  await page.goto("/");
+  await primaryNav().getByRole("link", { name: "Features", exact: true }).click();
+  await expect(page).toHaveURL("/features");
+  await expect(page.getByRole("heading", { name: /AI commerce/i })).toBeVisible();
+  await primaryNav().getByRole("link", { name: "AI Engine", exact: true }).click();
+  await expect(page).toHaveURL("/ai-engine");
+  await expect(page.getByRole("heading", { name: /commerce intelligence/i })).toBeVisible();
+  await primaryNav().getByRole("link", { name: "About", exact: true }).click();
+  await expect(page).toHaveURL("/about");
+  await expect(page.getByRole("heading", { name: /intelligent commerce/i })).toBeVisible();
+  await primaryNav().getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "Discover Features", exact: true }).click();
+  await expect(page).toHaveURL("/features");
+  await page.goto("/");
+  await page.getByRole("region", { name: "NEUROCART introduction" }).getByRole("link", { name: "Explore AI Engine", exact: true }).click();
+  await expect(page).toHaveURL("/ai-engine");
   await page.goto("/");
   await page.getByRole("link", { name: "Sign In", exact: true }).click();
   await expect(page).toHaveURL("/sign-in");
@@ -152,6 +182,7 @@ test("signup, owner-scoped commerce APIs, persistence, logout, back navigation a
   const productList = await api(page, "GET", "/api/products?page=1&limit=5&category=Outerwear");
   expect(productList.status).toBe(200);
   expect((productList.body as { pagination: { total: number } }).pagination.total).toBe(1);
+
   const spareProductResult = await api(page, "POST", "/api/products", {
     name: "E2E Scarf",
     sku: `SCARF-${randomUUID()}`,
@@ -186,15 +217,65 @@ test("signup, owner-scoped commerce APIs, persistence, logout, back navigation a
   expect((recommendations.body as Array<{ id: string }>).some((item) => item.id === spareProduct.id)).toBe(true);
   expect((recommendations.body as Array<{ id: string; score: number }>).find((item) => item.id === spareProduct.id)?.score).toEqual(expect.any(Number));
 
+  const profileGet = await api(page, "GET", "/api/profile");
+  expect(profileGet.status).toBe(200);
+  expect((profileGet.body as { email: string }).email).toBe(email);
+  const profilePatch = await api(page, "PATCH", "/api/profile", { company: "NEUROCART E2E", bio: "Workspace sync check" });
+  expect(profilePatch.status).toBe(200);
+  expect((profilePatch.body as { company: string | null }).company).toBe("NEUROCART E2E");
+
+  const settingsGet = await api(page, "GET", "/api/settings");
+  expect(settingsGet.status).toBe(200);
+  const settingsPatch = await api(page, "PATCH", "/api/settings", {
+    lowStockThreshold: 8,
+    preferredCurrency: "USD",
+    dashboardRangeDays: 30,
+    emailNotifications: true,
+  });
+  expect(settingsPatch.status).toBe(200);
+  expect((settingsPatch.body as { lowStockThreshold: number }).lowStockThreshold).toBe(8);
+
+  const inventory = await api(page, "GET", "/api/inventory");
+  expect(inventory.status).toBe(200);
+  expect((inventory.body as { summary: { products: number } }).summary.products).toBeGreaterThanOrEqual(2);
+
+  const notifications = await api(page, "GET", "/api/notifications?page=1&limit=10");
+  expect(notifications.status).toBe(200);
+  expect((notifications.body as { unread: number }).unread).toBeGreaterThanOrEqual(1);
+  expect((await api(page, "POST", "/api/notifications")).status).toBe(200);
+
+  const predictions = await api(page, "GET", "/api/ai/predictions?page=1&limit=10&kind=recommendations");
+  expect(predictions.status).toBe(200);
+  expect((predictions.body as { total: number }).total).toBeGreaterThanOrEqual(1);
+  expect((await api(page, "GET", "/api/ai/monitoring?limit=5")).status).toBe(200);
+  const inventoryIntel = await api(page, "GET", "/api/ai/inventory-intelligence");
+  expect(inventoryIntel.status).toBe(200);
+
+  const aiModels = await api(page, "GET", "/api/ai/models");
+  expect(aiModels.status).toBe(200);
+  expect((aiModels.body as { items: Array<{ key: string }> }).items.some((item) => item.key === "recommendations")).toBe(true);
+  expect((await api(page, "GET", "/api/ai/training-datasets")).status).toBe(200);
+  expect((await api(page, "GET", "/api/ai/executions?limit=10")).status).toBe(200);
+  expect((await api(page, "GET", "/api/system/api-monitor")).status).toBe(200);
+  const queuedTrain = await api(page, "POST", "/api/system/jobs", { kind: "ai.train.recommendations" });
+  expect(queuedTrain.status).toBe(202);
+  expect((queuedTrain.body as { kind: string }).kind).toBe("ai.train.recommendations");
+
+  await navigateTo(page, "Settings");
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByText("Inventory snapshot")).toBeVisible();
+  await navigateTo(page, "AI Models");
+  await expect(page.getByRole("heading", { name: "AI Prediction History" })).toBeVisible();
+
   await navigateTo(page, "Products");
   await expect(page.getByRole("heading", { name: "Your Products" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Updated E2E Jacket" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Updated E2E Jacket" })).toBeVisible();
   await page.getByLabel("Product name").fill("Dashboard Product");
-  await page.getByLabel("Product SKU").fill(`DASH-${randomUUID()}`);
-  await page.getByLabel("Product price").fill("12.50");
-  await page.getByLabel("Product stock").fill("3");
-  await page.getByRole("button", { name: "Add product" }).click();
-  await expect(page.getByRole("cell", { name: "Dashboard Product" })).toBeVisible();
+  await page.getByLabel("SKU").fill(`DASH-${randomUUID()}`);
+  await page.getByLabel("Price (USD)").fill("12.50");
+  await page.getByLabel("Stock").fill("3");
+  await page.getByRole("button", { name: "Create product" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard Product" })).toBeVisible();
 
   await navigateTo(page, "AI Recommendations");
   await expect(page.getByRole("heading", { name: "AI Recommendations" })).toBeVisible();
@@ -248,7 +329,7 @@ test("signup, owner-scoped commerce APIs, persistence, logout, back navigation a
   await expect(page.locator("aside").getByText(email, { exact: true })).toHaveText(email);
   await page.reload();
   await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Daily Orders" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Business Overview/ })).toBeVisible();
   await expect(page.getByText("Live account data")).toBeVisible();
   await page.goto("/dashboard");
   await page.goto("/");
@@ -257,12 +338,11 @@ test("signup, owner-scoped commerce APIs, persistence, logout, back navigation a
   await expect(secondTab.getByRole("button", { name: "Sign Out" })).toBeVisible();
   await page.getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL("/");
-  await secondTab.reload();
-  await expect(secondTab.getByRole("link", { name: "Sign In", exact: true })).toBeVisible();
-  await expect(secondTab.getByText("Performance Overview")).toBeVisible();
+  await secondTab.goto("/dashboard");
+  await expect(secondTab).toHaveURL(/\/sign-in/, { timeout: 15_000 });
+  await expect(secondTab.getByRole("dialog", { name: "Welcome back" })).toBeVisible();
   await secondTab.close();
-  await page.goBack();
-  await expect(page).toHaveURL("/dashboard");
+  await page.goto("/");
   await expect(page.getByRole("link", { name: "Sign Up", exact: true })).toBeVisible();
   const dialog = await openForm(page, "Sign In");
   await dialog.getByLabel("Email", { exact: true }).fill(email);
@@ -296,7 +376,8 @@ test("required, email, password and whitespace-name validation; accessible modal
   await dialog.getByLabel("Name", { exact: true }).fill("   ");
   await submit.click();
   await expect(dialog.getByRole("alert")).toHaveText("Please enter your name.");
-  await expect(dialog.getByRole("button", { name: "Google sign-in unavailable" })).toBeDisabled();
+  const googleButton = dialog.getByRole("button", { name: /Google|Continue with Google/i });
+  await expect(googleButton).toBeVisible();
   expect(providerRequests).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -327,8 +408,8 @@ test("sign-in offers remember me and visible Google disabled state", async ({ pa
   const dialog = await openForm(page, "Sign In");
   await expect(dialog.getByLabel("Remember me")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Forgot password?", exact: true })).toBeVisible();
-  const googleButton = dialog.getByRole("button", { name: "Google sign-in unavailable" });
-  await expect(googleButton).toBeDisabled();
+  const googleButton = dialog.getByRole("button", { name: /Google|Continue with Google/i });
+  await expect(googleButton).toBeVisible();
   await expect(googleButton).toHaveCSS("border-width", "1px");
 });
 

@@ -22,6 +22,9 @@
 # production
 /build
 
+# local password-reset mailbox (no secrets from env)
+/.local/
+
 # misc
 .DS_Store
 *.pem

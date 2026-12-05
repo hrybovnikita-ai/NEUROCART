@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api/http";
 import type { PaginationQuery } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
 import { offset, pagination } from "./pagination";
+import { inventoryTransaction } from "./transaction";
 
 type OrderListQuery = PaginationQuery & {
   status?: OrderStatus;
@@ -55,7 +56,7 @@ export async function createOrder(
     items: Array<{ productId: string; quantity: number }>;
   }
 ) {
-  return prisma.$transaction(async (tx) => {
+  return inventoryTransaction(async (tx) => {
     const customer = await tx.customer.findFirst({
       where: { id: input.customerId, ownerId },
       select: { id: true },
@@ -136,7 +137,7 @@ export async function getOrder(ownerId: string, id: string) {
 }
 
 export async function updateOrderStatus(ownerId: string, id: string, status: OrderStatus) {
-  return prisma.$transaction(async (tx) => {
+  return inventoryTransaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id, ownerId },
       include: { items: true },
@@ -184,7 +185,7 @@ export async function updateOrderStatus(ownerId: string, id: string, status: Ord
 }
 
 export async function deleteOrder(ownerId: string, id: string) {
-  return prisma.$transaction(async (tx) => {
+  return inventoryTransaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id, ownerId },
       include: { items: true },

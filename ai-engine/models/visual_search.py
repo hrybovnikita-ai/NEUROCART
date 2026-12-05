@@ -135,11 +135,13 @@ def _rank_images(
             features,
             dim=1,
         ).item()
+        score = round(max(0.0, min(1.0, similarity)) * 100, 2)
         results.append(
             {
                 "product": candidate.stem,
                 "image": candidate.relative_to(DATASET_DIR).as_posix(),
-                "similarity": round(max(0.0, min(1.0, similarity)) * 100, 2),
+                "similarity": score,
+                "confidence": score,
             }
         )
 

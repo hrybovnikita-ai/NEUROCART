@@ -1,0 +1,94 @@
+name: NEUROCART CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: neurocart
+          POSTGRES_USER: neurocart
+          POSTGRES_PASSWORD: neurocart_ci
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U neurocart -d neurocart"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://neurocart:neurocart_ci@localhost:5434/neurocart?schema=public
+      REDIS_URL: redis://127.0.0.1:6379
+      VALKEY_URL: redis://127.0.0.1:6379
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-only-secret-with-32-chars-minimum
+      AI_ENGINE_URL: http://127.0.0.1:8000
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+      OTEL_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Generate Prisma client and apply migrations
+        run: npx prisma generate && npx prisma migrate deploy
+      - name: Typecheck and lint
+        run: npm run typecheck && npm run lint
+      - name: Production build
+        run: npm run build
+      - name: Vitest backend
+        run: npm run test:backend
+      - name: Better Auth integration
+        run: npm run test:auth
+      - name: Database schema integrity
+        run: npm run test:db
+      - name: Python AI Engine
+        run: npm run test:ai
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright E2E (Chromium)
+        run: npx playwright test --project=desktop-chromium
+        env:
+          CI: "1"
+
+  load-smoke:
+    runs-on: ubuntu-latest
+    needs: verify
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup k6
+        uses: grafana/setup-k6-action@v1
+      - name: Validate k6 script syntax
+        run: k6 inspect load/health.js

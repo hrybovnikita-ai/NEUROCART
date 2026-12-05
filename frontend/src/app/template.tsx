@@ -1,5 +1,6 @@
-import PageTransition from "@/components/motion/PageTransition";
+import type { ReactNode } from "react";
 
-export default function Template({ children }: LayoutProps<"/">) {
-  return <PageTransition>{children}</PageTransition>;
+/** Keep shell layouts mounted; segment templates own page motion. */
+export default function Template({ children }: { children: ReactNode }) {
+  return children;
 }

@@ -26,36 +26,36 @@ export default function Footer({ onNavigate }: FooterProps) {
   const reduced = useReducedMotion();
 
   return (
-    <footer className="nc-card nc-glass-strong mt-12 overflow-hidden border-purple-500/10">
-      <div className="grid gap-10 p-7 sm:grid-cols-2 xl:grid-cols-4 md:p-12 min-[1920px]:gap-14 min-[1920px]:p-16">
+    <footer className="nc-card nc-glass-strong mt-10 overflow-hidden rounded-[16px] border-purple-500/12">
+      <div className="grid gap-8 p-6 sm:grid-cols-2 xl:grid-cols-4 md:gap-10 md:p-10 min-[1920px]:gap-12 min-[1920px]:p-12">
         <div>
           <motion.div
-            whileHover={reduced ? undefined : { scale: 1.02 }}
+            whileHover={reduced ? undefined : { scale: 1.015 }}
             className="flex items-center gap-3"
           >
             <div className="nc-control border-0 bg-gradient-to-br from-purple-500 to-violet-700 p-3 nc-glow-purple">
-              <BrainCircuit size={26} />
+              <BrainCircuit size={24} />
             </div>
             <div>
-              <p className="text-lg font-bold">
+              <p className="nc-heading text-lg font-bold">
                 NEURO<span className="text-purple-400">CART</span>
               </p>
-              <p className="text-[9px] tracking-widest text-lime-400">AI COMMERCE ENGINE</p>
+              <p className="text-[9px] tracking-[0.18em] text-lime-400">AI COMMERCE ENGINE</p>
             </div>
           </motion.div>
-          <p className="mt-5 text-sm leading-relaxed text-zinc-400">
+          <p className="nc-subcopy mt-4 text-sm">
             A modern commerce workspace combining live analytics and local AI recommendations and
             visual search.
           </p>
-          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-lime-500/25 bg-lime-500/5 px-4 py-2">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-lime-400 shadow-[0_0_8px_#a3e635]" />
+          <div className="mt-4 inline-flex items-center gap-2 rounded-[12px] border border-lime-500/25 bg-lime-500/5 px-3.5 py-2">
+            <span className="h-2 w-2 rounded-full bg-lime-400 shadow-[0_0_8px_#a3e635]" />
             <span className="text-xs text-lime-400">Frontend Online</span>
           </div>
         </div>
 
         {footerGroups.map((group) => (
           <nav key={group.title} aria-label={`Footer ${group.title}`}>
-            <h3 className="mb-5 text-sm font-semibold">{group.title}</h3>
+            <h3 className="mb-4 text-sm font-semibold tracking-tight text-white">{group.title}</h3>
             <div className="flex flex-col items-start gap-4">
               {group.links.map((link) => (
                 <button

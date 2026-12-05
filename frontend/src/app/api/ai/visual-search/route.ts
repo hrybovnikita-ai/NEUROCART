@@ -2,16 +2,19 @@ import { z } from "zod";
 import { callAIEngine } from "@/lib/ai-engine";
 import { ApiError, readQuery, withAuthenticatedUser, success } from "@/lib/api/http";
 import { visualSearchQuerySchema } from "@/lib/api/schemas";
+import { recordAiPrediction } from "@/lib/services/workspace";
 
 const visualSearchResponseSchema = z.object({
   engine: z.string(),
   model: z.string(),
   framework: z.string(),
   totalResults: z.number().int().nonnegative(),
+  confidence: z.number().finite().min(0).max(100).optional(),
   results: z.array(z.object({
     product: z.string(),
     image: z.string(),
     similarity: z.number().finite().min(0).max(100),
+    confidence: z.number().finite().min(0).max(100).optional(),
   })),
 });
 
@@ -19,7 +22,7 @@ const maximumImageBytes = 8 * 1024 * 1024;
 const supportedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export function POST(request: Request) {
-  return withAuthenticatedUser(request, async () => {
+  return withAuthenticatedUser(request, async (ownerId) => {
     let form: FormData;
     try {
       form = await request.formData();
@@ -47,6 +50,19 @@ export function POST(request: Request) {
       visualSearchResponseSchema,
       60_000,
     );
+    await recordAiPrediction(ownerId, {
+      kind: "visual-search",
+      model: "local-ai-engine",
+      input: { topK, fileName: image.name, bytes: image.size },
+      output: {
+        confidence: results.confidence ?? results.results[0]?.confidence ?? null,
+        results: results.results.map((item) => ({
+          product: item.product,
+          similarity: item.similarity,
+          confidence: item.confidence ?? item.similarity,
+        })),
+      },
+    });
     return success(results);
   });
 }

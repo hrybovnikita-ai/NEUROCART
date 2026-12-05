@@ -10,19 +10,32 @@
   --nc-lime-dim: #84cc16;
   --background: var(--nc-black);
   --foreground: #ededed;
+
   --radius-control: 12px;
-  --radius-button: 12px;
-  --radius-card: 15px;
-  --radius-cta: 15px;
-  --nc-duration: 250ms;
+  --radius-button: 14px;
+  --radius-card: 16px;
+  --radius-cta: 14px;
+  --radius-navbar: 16px;
+  --radius-nav-pill: 14px;
+  --radius-auth-card: 16px;
+  --radius-auth-button: 14px;
+  --radius-auth-control: 12px;
+
+  --nc-duration: 220ms;
   --nc-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --glass-bg: rgba(255, 255, 255, 0.035);
-  --glass-bg-hover: rgba(255, 255, 255, 0.055);
-  --glass-border: rgba(255, 255, 255, 0.09);
-  --glass-border-hover: rgba(168, 85, 247, 0.32);
-  --glow-purple: 0 0 22px rgba(168, 85, 247, 0.28);
-  --glow-purple-hover: 0 0 32px rgba(168, 85, 247, 0.42);
-  --glow-lime: 0 0 18px rgba(163, 230, 53, 0.22);
+
+  --glass-blur: blur(16px) saturate(140%);
+  --glass-blur-strong: blur(18px) saturate(145%);
+  --glass-bg: rgba(255, 255, 255, 0.04);
+  --glass-bg-hover: rgba(255, 255, 255, 0.06);
+  --glass-bg-strong: rgba(14, 14, 22, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-border-hover: rgba(168, 85, 247, 0.34);
+  --glass-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+  --glow-purple: 0 0 20px rgba(168, 85, 247, 0.26);
+  --glow-purple-hover: 0 0 28px rgba(168, 85, 247, 0.4);
+  --glow-lime: 0 0 16px rgba(163, 230, 53, 0.2);
 }
 
 @theme inline {
@@ -37,6 +50,7 @@
   --radius-nc-btn: var(--radius-button);
   --radius-nc-card: var(--radius-card);
   --radius-nc-cta: var(--radius-cta);
+  --radius-nc-navbar: var(--radius-navbar);
 }
 
 body {
@@ -50,12 +64,13 @@ body {
   transition-timing-function: var(--nc-ease);
 }
 
-/* Glass surfaces */
+/* Glass surfaces — subtle Apple-inspired liquid glass */
 .nc-glass {
   background: var(--glass-bg);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-sheen);
   transition:
     background-color var(--nc-duration) var(--nc-ease),
     border-color var(--nc-duration) var(--nc-ease),
@@ -63,22 +78,31 @@ body {
 }
 
 .nc-glass-strong {
-  background: rgba(16, 16, 25, 0.68);
-  backdrop-filter: blur(26px);
-  -webkit-backdrop-filter: blur(26px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--glass-sheen);
   transition:
     background-color var(--nc-duration) var(--nc-ease),
     border-color var(--nc-duration) var(--nc-ease),
     box-shadow var(--nc-duration) var(--nc-ease);
 }
 
+.nc-liquid-glass {
+  background: rgba(14, 14, 22, 0.62);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: var(--glass-sheen);
+}
+
 /* Controls: search, inputs, notification triggers */
 .nc-control {
   border-radius: var(--radius-control);
   background: var(--glass-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--glass-border);
   transition:
     border-color var(--nc-duration) var(--nc-ease),
@@ -101,7 +125,6 @@ body {
   box-shadow: var(--glow-purple);
 }
 
-/* Gradient border wrapper (cards, hero) */
 .nc-gradient-border {
   position: relative;
   border-radius: var(--radius-card);
@@ -110,7 +133,7 @@ body {
     135deg,
     rgba(168, 85, 247, 0.38),
     rgba(255, 255, 255, 0.05),
-    rgba(163, 230, 53, 0.28)
+    rgba(163, 230, 53, 0.22)
   );
   transition: box-shadow var(--nc-duration) var(--nc-ease);
 }
@@ -136,7 +159,6 @@ body {
   text-shadow: 0 0 20px rgba(168, 85, 247, 0.45);
 }
 
-/* Standard buttons (12px) */
 .nc-btn {
   border-radius: var(--radius-button);
   transition:
@@ -147,23 +169,42 @@ body {
     filter var(--nc-duration) var(--nc-ease);
 }
 
-/* Primary CTAs (15px) */
+.nc-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.nc-btn-nav {
+  border-radius: var(--radius-nav-pill);
+  transition-property: background-color, border-color, box-shadow, filter, color, opacity, transform;
+}
+
+.nc-btn-icon {
+  border-radius: 12px;
+  transition-property: background-color, border-color, box-shadow, filter, color, opacity, transform;
+}
+
 .nc-btn-primary {
   border-radius: var(--radius-cta);
   background: linear-gradient(135deg, #9333ea, #7c3aed);
-  border: 1px solid rgba(192, 132, 252, 0.25);
-  box-shadow: 0 6px 28px rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(192, 132, 252, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 24px rgba(168, 85, 247, 0.24);
+  color: #fff;
 }
 
 .nc-btn-primary:hover {
-  filter: brightness(1.06);
-  box-shadow: var(--glow-purple-hover);
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    var(--glow-purple-hover);
 }
 
 .nc-btn-ghost {
   border-radius: var(--radius-button);
-  border: 1px solid rgba(168, 85, 247, 0.32);
-  background: rgba(168, 85, 247, 0.05);
+  border: 1px solid rgba(168, 85, 247, 0.34);
+  background: rgba(168, 85, 247, 0.06);
+  box-shadow: var(--glass-sheen);
 }
 
 .nc-btn-ghost:hover {
@@ -171,13 +212,13 @@ body {
   border-color: rgba(168, 85, 247, 0.5);
 }
 
-/* Cards & content blocks (15px) */
 .nc-card {
   border-radius: var(--radius-card);
   background: var(--glass-bg);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-sheen);
   transition:
     border-color var(--nc-duration) var(--nc-ease),
     box-shadow var(--nc-duration) var(--nc-ease),
@@ -187,13 +228,47 @@ body {
 
 .nc-card:hover {
   border-color: var(--glass-border-hover);
-  box-shadow: 0 0 28px rgba(168, 85, 247, 0.1);
+  box-shadow:
+    var(--glass-sheen),
+    0 0 24px rgba(168, 85, 247, 0.1);
 }
 
 .nc-hero {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 24px 80px rgba(0, 0, 0, 0.35);
+    var(--glass-sheen),
+    0 20px 64px rgba(0, 0, 0, 0.32);
+}
+
+.nc-navbar-shell {
+  border-radius: var(--radius-navbar);
+  background: rgba(10, 10, 18, 0.82);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    var(--glass-sheen),
+    0 8px 28px rgba(0, 0, 0, 0.32);
+}
+
+.nc-dropdown {
+  border-radius: var(--radius-card);
+  background: rgba(12, 12, 20, 0.94);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    var(--glass-sheen),
+    0 16px 40px rgba(0, 0, 0, 0.42);
+}
+
+.nc-heading {
+  letter-spacing: -0.025em;
+  color: #fafafa;
+}
+
+.nc-subcopy {
+  color: #a1a1aa;
+  line-height: 1.6;
 }
 
 .nc-hide-scrollbar {
@@ -207,21 +282,92 @@ body {
 
 .nc-mesh-bg {
   background:
-    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(168, 85, 247, 0.13), transparent),
-    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(163, 230, 53, 0.055), transparent),
+    radial-gradient(ellipse 70% 45% at 18% -8%, rgba(168, 85, 247, 0.11), transparent 58%),
+    radial-gradient(ellipse 55% 35% at 100% 100%, rgba(163, 230, 53, 0.04), transparent 55%),
     var(--nc-black);
+}
+
+.nc-page-shell {
+  width: 100%;
+  max-width: 1800px;
+  margin-inline: auto;
+}
+
+@media (min-width: 1920px) {
+  .nc-page-shell {
+    max-width: 2000px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .nc-page-shell {
+    max-width: 2200px;
+  }
 }
 
 .nc-auth-page {
   background: var(--nc-black);
 }
 
+.nc-auth-logo {
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(168, 85, 247, 0.22), rgba(9, 9, 15, 0.9));
+  border: 1px solid rgba(163, 230, 53, 0.28);
+  box-shadow:
+    0 0 28px rgba(168, 85, 247, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.nc-auth-tabs {
+  border-radius: var(--radius-auth-button);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.nc-auth-tab {
+  border-radius: calc(var(--radius-auth-button) - 4px);
+  padding: 0.65rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgba(161, 161, 170, 0.95);
+  transition:
+    color var(--nc-duration) var(--nc-ease),
+    background-color var(--nc-duration) var(--nc-ease),
+    box-shadow var(--nc-duration) var(--nc-ease);
+}
+
+.nc-auth-tab:hover {
+  color: #fafafa;
+}
+
+.nc-auth-tab-active {
+  color: #fafafa;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.nc-btn-auth-primary {
+  border-radius: var(--radius-auth-button);
+  background: linear-gradient(135deg, #9333ea, #7c3aed);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  box-shadow: 0 8px 32px rgba(168, 85, 247, 0.28);
+  color: #fff;
+}
+
+.nc-btn-auth-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: var(--glow-purple-hover);
+}
+
 .nc-auth-field {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-auth-control);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   transition:
     border-color var(--nc-duration) var(--nc-ease),
     box-shadow var(--nc-duration) var(--nc-ease),
@@ -235,7 +381,7 @@ body {
 }
 
 .nc-auth-input {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-auth-control);
   background: transparent;
 }
 
@@ -257,16 +403,19 @@ body {
 }
 
 .nc-auth-panel {
+  border-radius: var(--radius-auth-card);
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.07) 0%,
-    rgba(9, 9, 15, 0.92) 38%,
-    rgba(9, 9, 15, 0.98) 100%
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(12, 12, 20, 0.92) 42%,
+    rgba(9, 9, 15, 0.96) 100%
   );
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
 }
 
 .nc-auth-google {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-auth-button);
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.08);
   color: #fafafa;
@@ -302,6 +451,7 @@ body {
 dialog::backdrop {
   background: rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   transition: opacity var(--nc-duration) var(--nc-ease);
 }
 
@@ -311,7 +461,43 @@ dialog::backdrop {
   .nc-control,
   .nc-glass,
   .nc-glass-strong,
-  .nc-gradient-border {
-    transition: none;
+  .nc-liquid-glass,
+  .nc-gradient-border,
+  .nc-navbar-shell {
+    transition: none !important;
+  }
+
+  .nc-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .nc-glass,
+  .nc-glass-strong,
+  .nc-card,
+  .nc-control,
+  .nc-liquid-glass,
+  .nc-navbar-shell,
+  .nc-dropdown,
+  .nc-auth-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(16, 16, 25, 0.96);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nc-glass,
+  .nc-card,
+  .nc-liquid-glass {
+    background: rgba(18, 18, 28, 0.92);
+  }
+
+  .nc-glass-strong,
+  .nc-navbar-shell,
+  .nc-dropdown,
+  .nc-auth-panel {
+    background: rgba(14, 14, 22, 0.95);
   }
 }

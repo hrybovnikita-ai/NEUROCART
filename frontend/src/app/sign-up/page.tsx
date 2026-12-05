@@ -1,5 +1,5 @@
 import AuthPage from "@/components/auth/AuthPage";
-import { googleOAuthEnabled, passwordResetEnabled } from "@/lib/auth-config";
+import { googleOAuthEnabled, passwordResetEnabled, passwordResetMode } from "@/lib/auth-config";
 
 export default function SignUpPage() {
   return (
@@ -7,6 +7,7 @@ export default function SignUpPage() {
       mode="signup"
       googleOAuthEnabled={googleOAuthEnabled}
       passwordResetEnabled={passwordResetEnabled}
+      passwordResetMode={passwordResetMode}
     />
   );
 }

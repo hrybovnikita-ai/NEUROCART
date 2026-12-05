@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isGoogleOAuthEnabled, isPasswordResetEnabled } from "@/lib/auth-capabilities";
+import { getPasswordResetMode, isGoogleOAuthEnabled, isPasswordResetEnabled } from "@/lib/auth-capabilities";
 
 describe("auth capabilities", () => {
   it("detects Google OAuth when both variables exist", () => {
@@ -20,5 +20,13 @@ describe("auth capabilities", () => {
       }),
     ).toBe(true);
     expect(isPasswordResetEnabled({})).toBe(false);
+  });
+
+  it("allows file-based reset only outside production", () => {
+    expect(getPasswordResetMode({ PASSWORD_RESET_DELIVERY: "file", NODE_ENV: "development" })).toBe("file");
+    expect(getPasswordResetMode({ PASSWORD_RESET_DELIVERY: "file", NODE_ENV: "test" })).toBe("file");
+    expect(getPasswordResetMode({ PASSWORD_RESET_DELIVERY: "file", NODE_ENV: "production" })).toBe("off");
+    expect(getPasswordResetMode({ PASSWORD_RESET_DELIVERY: "file", VERCEL_ENV: "production" })).toBe("off");
+    expect(isPasswordResetEnabled({ PASSWORD_RESET_DELIVERY: "file", NODE_ENV: "production" })).toBe(false);
   });
 });

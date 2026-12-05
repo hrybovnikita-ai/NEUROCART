@@ -1,0 +1,40 @@
+# Reference only. Existing deployments may already use the "neurocart-db" container on port 5434.
+# Do not run `docker compose down -v` against production data volumes.
+services:
+  neurocart-db:
+    image: postgres:16-alpine
+    container_name: neurocart-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: neurocart
+      POSTGRES_USER: neurocart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neurocart_local}
+    ports:
+      - "5434:5432"
+    volumes:
+      - neurocart_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neurocart -d neurocart"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Free Valkey for cache, rate limits, and BullMQ job queues.
+  neurocart-valkey:
+    image: valkey/valkey:8-alpine
+    container_name: neurocart-valkey
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - neurocart_valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    command: ["valkey-server", "--appendonly", "yes"]
+
+volumes:
+  neurocart_data:
+  neurocart_valkey_data:

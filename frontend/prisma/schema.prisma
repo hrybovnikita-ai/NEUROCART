@@ -6,23 +6,325 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 model User {
-  id            String     @id
+  id            String         @id
   name          String
   email         String
-  emailVerified Boolean    @default(false)
+  emailVerified Boolean        @default(false)
   image         String?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  role          UserRole       @default(USER)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   sessions      Session[]
   accounts      Account[]
   products      Product[]
   customers     Customer[]
   orders        Order[]
-  datasets      Dataset[]
+  datasets           Dataset[]
+  profile            UserProfile?
+  settings           UserSettings?
+  notifications      Notification[]
+  aiPredictions      AiPrediction[]
+  aiModels           AiModelMetadata[]
+  aiTrainingDatasets AiTrainingDataset[]
+  aiExecutions       AiExecutionHistory[]
+  backgroundJobs     BackgroundJob[]
+  auditLogs          AuditLog[]
+  backupRecords      BackupRecord[]
+  productEmbeddings  ProductEmbedding[]
+  webhookEndpoints   WebhookEndpoint[]
+  webhookDeliveries  WebhookDelivery[]
+  reportDefinitions  ReportDefinition[]
+  reportRuns         ReportRun[]
+  trainingExperiments TrainingExperiment[]
 
   @@unique([email])
+  @@index([role])
   @@map("user")
+}
+
+model WebhookEndpoint {
+  id        String            @id @default(cuid())
+  ownerId   String
+  owner     User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  url       String
+  secret    String
+  events    String[]
+  isActive  Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  deliveries WebhookDelivery[]
+
+  @@index([ownerId, isActive])
+  @@index([ownerId, createdAt])
+}
+
+model WebhookDelivery {
+  id           String          @id @default(cuid())
+  ownerId      String
+  owner        User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  endpointId   String
+  endpoint     WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event        String
+  payload      Json            @db.JsonB
+  status       String          @default("pending")
+  attempts     Int             @default(0)
+  maxAttempts  Int             @default(5)
+  nextRetryAt  DateTime?
+  responseCode Int?
+  responseBody String?
+  error        String?
+  deliveredAt  DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([endpointId, createdAt])
+  @@index([ownerId, status, createdAt])
+  @@index([status, nextRetryAt])
+}
+
+model ReportDefinition {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  kind        String
+  format      String      @default("json")
+  parameters  Json?       @db.JsonB
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  runs        ReportRun[]
+
+  @@index([ownerId, kind, createdAt])
+  @@index([status, updatedAt, createdAt])
+}
+
+model ReportRun {
+  id           String           @id @default(cuid())
+  ownerId      String
+  owner        User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  definitionId String?
+  definition   ReportDefinition? @relation(fields: [definitionId], references: [id], onDelete: SetNull)
+  kind         String
+  format       String
+  status       String           @default("succeeded")
+  rowCount     Int              @default(0)
+  byteSize     Int?
+  checksum     String?
+  fileName     String?
+  summary      Json?            @db.JsonB
+  createdAt    DateTime         @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, kind, createdAt])
+}
+
+model TrainingExperiment {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  modelKey    String
+  status      String   @default("queued")
+  hyperparams Json?    @db.JsonB
+  metrics     Json?    @db.JsonB
+  datasetId   String?
+  jobId       String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId, modelKey, createdAt])
+  @@index([ownerId, status, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  ownerId    String?
+  owner      User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  actorId    String?
+  action     String
+  resource   String
+  resourceId String?
+  ipAddress  String?
+  userAgent  String?
+  metadata   Json?    @db.JsonB
+  createdAt  DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([action, createdAt])
+  @@index([resource, createdAt])
+}
+
+model BackupRecord {
+  id        String   @id @default(cuid())
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  target    String
+  kind      String   @default("schema")
+  status    String   @default("succeeded")
+  fileName  String?
+  byteSize  Int?
+  checksum  String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([target, createdAt])
+  @@index([ownerId, createdAt])
+}
+
+model ProductEmbedding {
+  id         String   @id @default(cuid())
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [ownerId, productId], references: [ownerId, id], onDelete: Cascade)
+  model      String   @default("local-hash-v1")
+  dimensions Int
+  embedding  Json     @db.JsonB
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([ownerId, productId, model])
+  @@index([ownerId, model])
+}
+
+model UserProfile {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio       String?
+  company   String?
+  timezone  String   @default("UTC")
+  locale    String   @default("en-US")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserSettings {
+  userId              String   @id
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailNotifications  Boolean  @default(true)
+  lowStockThreshold   Int      @default(5)
+  preferredCurrency   String   @default("USD")
+  dashboardRangeDays  Int      @default(7)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  ownerId   String
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  kind      String    @default("info")
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, readAt, createdAt])
+}
+
+model AiPrediction {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind        String
+  model       String?
+  input       Json?    @db.JsonB
+  output      Json     @db.JsonB
+  confidence  Float?
+  latencyMs   Int?
+  metrics     Json?    @db.JsonB
+  createdAt   DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, kind, createdAt])
+}
+
+model AiModelMetadata {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  key         String
+  name        String
+  framework   String
+  version     String   @default("1.0.0")
+  status      String   @default("ready")
+  metrics     Json?    @db.JsonB
+  artifactPath String?
+  trainedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([ownerId, key])
+  @@index([ownerId, status, updatedAt])
+}
+
+model AiTrainingDataset {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  purpose     String
+  source      String   @default("synthetic")
+  rowCount    Int      @default(0)
+  featureSchema Json?  @db.JsonB
+  sample      Json?    @db.JsonB
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId, purpose, createdAt])
+}
+
+model AiExecutionHistory {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  route       String
+  modelKey    String?
+  ok          Boolean  @default(true)
+  latencyMs   Float
+  detail      String?
+  metrics     Json?    @db.JsonB
+  createdAt   DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, route, createdAt])
+}
+
+enum BackgroundJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model BackgroundJob {
+  id          String              @id @default(cuid())
+  ownerId     String
+  owner       User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind        String
+  status      BackgroundJobStatus @default(QUEUED)
+  payload     Json?               @db.JsonB
+  result      Json?               @db.JsonB
+  error       String?
+  attempts    Int                 @default(0)
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([ownerId, status, createdAt])
+  @@index([ownerId, kind, createdAt])
 }
 
 model Session {
@@ -38,6 +340,7 @@ model Session {
 
   @@unique([token])
   @@index([userId])
+  @@index([expiresAt])
   @@map("session")
 }
 
@@ -57,6 +360,7 @@ model Account {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
+  @@unique([providerId, accountId])
   @@index([userId])
   @@map("account")
 }
@@ -70,6 +374,7 @@ model Verification {
   updatedAt  DateTime @updatedAt
 
   @@index([identifier])
+  @@index([expiresAt])
   @@map("verification")
 }
 
@@ -103,11 +408,15 @@ model Product {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   orderItems  OrderItem[]
+  embeddings  ProductEmbedding[]
 
   @@unique([ownerId, id])
   @@unique([ownerId, sku])
   @@index([ownerId, category])
   @@index([ownerId, createdAt])
+  @@index([ownerId, isActive, createdAt])
+  @@index([ownerId, stock])
+  @@index([ownerId, name])
 }
 
 model Customer {
@@ -126,6 +435,7 @@ model Customer {
   @@unique([ownerId, email])
   @@index([ownerId, name])
   @@index([ownerId, createdAt])
+  @@index([ownerId, company])
 }
 
 model Order {
@@ -166,6 +476,7 @@ model OrderItem {
   @@unique([ownerId, id])
   @@index([ownerId, productId])
   @@index([ownerId, orderId])
+  @@index([ownerId, createdAt])
 }
 
 model Dataset {
@@ -183,4 +494,5 @@ model Dataset {
 
   @@index([ownerId, createdAt])
   @@index([ownerId, status])
+  @@index([ownerId, source, createdAt])
 }

@@ -6,9 +6,13 @@ const authMock = vi.hoisted(() => ({
 const engineMock = vi.hoisted(() => ({
   callAIEngine: vi.fn(),
 }));
+const workspaceMock = vi.hoisted(() => ({
+  recordAiPrediction: vi.fn(),
+}));
 
 vi.mock("@/lib/auth", () => ({ auth: authMock }));
 vi.mock("@/lib/ai-engine", () => engineMock);
+vi.mock("@/lib/services/workspace", () => workspaceMock);
 
 import { POST } from "../../src/app/api/ai/visual-search/route";
 
@@ -34,7 +38,8 @@ describe("authenticated Visual Search proxy", () => {
       model: "ResNet18",
       framework: "PyTorch",
       totalResults: 1,
-      results: [{ product: "similar-product", image: "similar.png", similarity: 92.4 }],
+      confidence: 92.4,
+      results: [{ product: "similar-product", image: "similar.png", similarity: 92.4, confidence: 92.4 }],
     });
     const form = new FormData();
     form.append("image", new File(["image"], "query.png", { type: "image/png" }));

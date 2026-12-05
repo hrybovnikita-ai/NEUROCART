@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
   Package,
+  ShoppingBag,
   ChartNoAxesCombined,
   Users,
   BrainCircuit,
@@ -19,6 +20,14 @@ import {
   Search,
   Zap,
   X,
+  ScrollText,
+  Gauge,
+  Webhook,
+  FileBarChart2,
+  HardDriveDownload,
+  UserMinus,
+  FlaskConical,
+  ArrowLeftRight,
 } from "lucide-react";
 import type { SystemHealth } from "@/lib/system-health-schema";
 
@@ -28,6 +37,7 @@ const navigation = [
     items: [
       { name: "Overview", icon: LayoutDashboard, color: "#a855f7" },
       { name: "Products", icon: Package, color: "#a1a1aa" },
+      { name: "Orders", icon: ShoppingBag, color: "#a3e635" },
       { name: "Analytics", icon: ChartNoAxesCombined, color: "#a1a1aa" },
       { name: "Customers", icon: Users, color: "#a1a1aa" },
     ],
@@ -39,6 +49,8 @@ const navigation = [
       { name: "Visual Search", icon: ScanSearch, color: "#38bdf8" },
       { name: "Demand Forecast", icon: TrendingUp, color: "#a3e635" },
       { name: "Customer Insights", icon: Fingerprint, color: "#f59e0b" },
+      { name: "Churn Prediction", icon: UserMinus, color: "#f472b6" },
+      { name: "Training Studio", icon: FlaskConical, color: "#c084fc" },
     ],
   },
   {
@@ -46,6 +58,14 @@ const navigation = [
     items: [
       { name: "Datasets", icon: Database, color: "#a1a1aa" },
       { name: "AI Models", icon: Cpu, color: "#a1a1aa" },
+      { name: "Database Center", icon: Database, color: "#a855f7" },
+      { name: "Data Exchange", icon: ArrowLeftRight, color: "#a3e635" },
+      { name: "Search Engine", icon: Search, color: "#38bdf8" },
+      { name: "Audit Logs", icon: ScrollText, color: "#a1a1aa" },
+      { name: "System Monitoring", icon: Gauge, color: "#a855f7" },
+      { name: "Webhooks", icon: Webhook, color: "#c084fc" },
+      { name: "Reports Center", icon: FileBarChart2, color: "#a3e635" },
+      { name: "Backups", icon: HardDriveDownload, color: "#38bdf8" },
       { name: "System Health", icon: Activity, color: "#a1a1aa" },
       { name: "Settings", icon: Settings, color: "#a1a1aa" },
     ],
@@ -191,6 +211,8 @@ export default function Sidebar({
                       key={item.name}
                       title={item.name}
                       aria-current={active ? "page" : undefined}
+                      whileHover={{ scale: 1.01 }}
+                      whileTap={{ scale: 0.98 }}
                       onClick={() => navigate(item.name)}
                       className={`nc-btn nc-control relative flex w-full items-center gap-3 border px-3 py-3 text-left text-sm transition-colors ${
                         active

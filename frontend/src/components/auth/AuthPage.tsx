@@ -3,14 +3,16 @@
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import AuthModal from "@/components/auth/AuthModal";
+import type { PasswordResetMode } from "@/lib/auth-capabilities";
 
 interface AuthPageProps {
   mode: "signin" | "signup";
   googleOAuthEnabled: boolean;
   passwordResetEnabled: boolean;
+  passwordResetMode: PasswordResetMode;
 }
 
-export default function AuthPage({ mode, googleOAuthEnabled, passwordResetEnabled }: AuthPageProps) {
+export default function AuthPage({ mode, googleOAuthEnabled, passwordResetEnabled, passwordResetMode }: AuthPageProps) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
 
@@ -29,7 +31,7 @@ export default function AuthPage({ mode, googleOAuthEnabled, passwordResetEnable
                 }
           }
           transition={reduceMotion ? undefined : { duration: 14, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -left-[10%] top-[8%] h-[min(70vw,520px)] w-[min(70vw,520px)] rounded-full bg-purple-600/25 blur-[120px]"
+          className="absolute -left-[10%] top-[8%] h-[min(70vw,520px)] w-[min(70vw,520px)] rounded-full bg-purple-600/30 blur-[120px]"
         />
         <motion.div
           animate={
@@ -44,7 +46,7 @@ export default function AuthPage({ mode, googleOAuthEnabled, passwordResetEnable
           transition={
             reduceMotion ? undefined : { duration: 16, repeat: Infinity, ease: "easeInOut", delay: 0.8 }
           }
-          className="absolute -right-[5%] bottom-[5%] h-[min(65vw,480px)] w-[min(65vw,480px)] rounded-full bg-lime-500/18 blur-[110px]"
+          className="absolute -right-[5%] bottom-[5%] h-[min(65vw,480px)] w-[min(65vw,480px)] rounded-full bg-lime-500/22 blur-[110px]"
         />
         <motion.div
           animate={reduceMotion ? undefined : { rotate: [0, 360] }}
@@ -57,11 +59,12 @@ export default function AuthPage({ mode, googleOAuthEnabled, passwordResetEnable
         />
       </div>
 
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <AuthModal
           mode={mode}
           googleOAuthEnabled={googleOAuthEnabled}
           passwordResetEnabled={passwordResetEnabled}
+          passwordResetMode={passwordResetMode}
           onClose={() => router.replace("/")}
         />
       </div>

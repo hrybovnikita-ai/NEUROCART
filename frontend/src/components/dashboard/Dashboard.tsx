@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { LayoutGroup, motion } from "framer-motion";
 import Sidebar from "@/components/layout/Sidebar";
 import TopNavbar from "@/components/layout/TopNavbar";
 import HeroSection from "@/components/landing/HeroSection";
 import type { DashboardOverview } from "@/lib/dashboard-types";
 import ModuleWorkspace from "@/components/dashboard/ModuleWorkspace";
+import BusinessOverview from "@/components/dashboard/BusinessOverview";
+import CommerceWorkspace from "@/components/dashboard/CommerceWorkspace";
 import LandingSections from "@/components/landing/LandingSections";
 import Footer from "@/components/landing/Footer";
 import { systemHealthSchema, type SystemHealth } from "@/lib/system-health-schema";
@@ -133,6 +135,7 @@ const modules = [
 // ==========================================
 
 const pageConfig = {
+  Orders: { icon: ShoppingBag, description: "Manage orders and inventory.", color: "#a3e635" },
   Overview: {
     icon: LayoutDashboard,
     description: "Your intelligent commerce dashboard.",
@@ -188,6 +191,56 @@ const pageConfig = {
     description: "Monitor backend services and system performance.",
     color: "#a3e635",
   },
+  "Database Center": {
+    icon: Database,
+    description: "Inspect PostgreSQL health, cache metrics, backups, and data exchange.",
+    color: "#a855f7",
+  },
+  "Data Exchange": {
+    icon: Database,
+    description: "Import and export CSV, Excel, and JSON catalogs.",
+    color: "#a3e635",
+  },
+  "Search Engine": {
+    icon: Search,
+    description: "PostgreSQL full-text and semantic search across commerce data.",
+    color: "#38bdf8",
+  },
+  "Audit Logs": {
+    icon: Activity,
+    description: "Review immutable audit events across the workspace.",
+    color: "#a1a1aa",
+  },
+  "System Monitoring": {
+    icon: Activity,
+    description: "Monitor APIs, cache, AI engine, jobs, and backups.",
+    color: "#a855f7",
+  },
+  Webhooks: {
+    icon: Activity,
+    description: "Manage signed outbound webhook endpoints and deliveries.",
+    color: "#c084fc",
+  },
+  "Reports Center": {
+    icon: ChartNoAxesCombined,
+    description: "Generate interactive PDF, Excel, CSV, and JSON reports.",
+    color: "#a3e635",
+  },
+  Backups: {
+    icon: Database,
+    description: "Create logical backups and verify recovery checksums.",
+    color: "#38bdf8",
+  },
+  "Churn Prediction": {
+    icon: Fingerprint,
+    description: "Score customer churn risk with a local PyTorch model.",
+    color: "#f472b6",
+  },
+  "Training Studio": {
+    icon: Cpu,
+    description: "Run local model training experiments and track metrics.",
+    color: "#c084fc",
+  },
   Settings: {
     icon: Settings,
     description: "Configure your NEUROCART workspace.",
@@ -221,9 +274,11 @@ const technologies = [
 export default function Dashboard({
   user,
   overview,
+  googleOAuthEnabled = false,
 }: {
   user: { name: string; email: string } | null;
   overview: DashboardOverview | null;
+  googleOAuthEnabled?: boolean;
 }) {
   const router = useRouter();
   const [activePage, setActivePage] = useState("Overview");
@@ -300,37 +355,8 @@ export default function Dashboard({
     router.push(mode === "signup" ? "/sign-up" : "/sign-in");
   }
 
-  function scrollToSection(sectionId: string) {
-    setActivePage("Overview");
-    setSidebarOpen(false);
-    setNotificationsOpen(false);
-    window.setTimeout(() => {
-      document.getElementById(sectionId)?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "start",
-      });
-    }, 80);
-  }
-
-  function handlePrimaryNav(key: "home" | "features" | "ai-engine" | "about") {
-    if (key === "home") {
-      navigate("Overview");
-      return;
-    }
-    if (key === "features") {
-      scrollToSection("capabilities");
-      return;
-    }
-    if (key === "ai-engine") {
-      navigate("AI Recommendations");
-      return;
-    }
-    scrollToSection("faq");
-  }
-
   return (
+    <LayoutGroup id="neurocart-primary-nav">
     <div className="nc-mesh-bg min-h-screen text-white selection:bg-purple-500/30">
 
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -369,7 +395,6 @@ export default function Dashboard({
         <TopNavbar
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
-          onNavigate={handlePrimaryNav}
           apiOnline={apiOnline}
           systemHealth={systemHealth}
           showConnectionBadges={activePage !== "Overview"}
@@ -380,12 +405,10 @@ export default function Dashboard({
         />
 
         {activePage === "Overview" && (
-          <div className="px-3 pb-2 pt-1 sm:px-4 md:px-6 min-[1920px]:px-10">
+          <div className="px-3 pb-0 pt-1 sm:px-4 md:px-6 min-[1920px]:px-10">
             <HeroSection
               apiOnline={apiOnline}
               systemHealth={systemHealth}
-              onExploreAI={() => navigate("AI Recommendations")}
-              onDiscoverFeatures={() => scrollToSection("capabilities")}
             />
           </div>
         )}
@@ -394,7 +417,7 @@ export default function Dashboard({
         {/* DASHBOARD CONTENT */}
         {/* ========================================== */}
 
-        <div className="mx-auto max-w-[1800px] space-y-8 p-4 sm:p-5 md:px-8 md:pb-8 min-[1920px]:max-w-[2200px] min-[1920px]:space-y-10 min-[2560px]:max-w-[2400px]">
+        <div className="nc-page-shell space-y-5 p-4 pt-4 sm:p-5 sm:pt-5 md:px-8 md:pb-8 min-[1920px]:space-y-6">
 
           {/* Breadcrumbs */}
 
@@ -407,7 +430,11 @@ export default function Dashboard({
             </span>
           </div>
 
-          {activePage === "Overview" ? (
+          {activePage === "Overview" && overview ? (
+            <BusinessOverview initial={overview} health={systemHealth} onNavigate={navigate} />
+          ) : null}
+
+          {activePage === "Overview" && !overview ? (
             <>
 
               {/* ========================================== */}
@@ -781,17 +808,36 @@ export default function Dashboard({
                 }}
               />
             </>
-          ) : [
+          ) : null}
+
+          {activePage !== "Overview" && (
+          [
             "Products",
+            "Orders",
             "Customers",
+            "Demand Forecast",
+            "Customer Insights",
             "Analytics",
             "AI Recommendations",
             "Visual Search",
+            "Churn Prediction",
+            "Training Studio",
             "Datasets",
             "System Health",
+            "System Monitoring",
+            "Database Center",
+            "Data Exchange",
+            "Search Engine",
+            "Audit Logs",
+            "Webhooks",
+            "Reports Center",
+            "Backups",
             "AI Models",
+            "Settings",
           ].includes(activePage) ? (
-            <ModuleWorkspace key={activePage} page={activePage} />
+            activePage === "Products" || activePage === "Customers" || activePage === "Orders"
+              ? <CommerceWorkspace key={activePage} kind={activePage} />
+              : <ModuleWorkspace key={activePage} page={activePage} googleOAuthEnabled={googleOAuthEnabled} />
           ) : (
 
             /* ========================================== */
@@ -870,7 +916,7 @@ export default function Dashboard({
                 </motion.button>
               </div>
             </motion.section>
-          )}
+          ))}
 
           {/* ========================================== */}
           {/* FOOTER */}
@@ -880,6 +926,7 @@ export default function Dashboard({
         </div>
       </main>
     </div>
+    </LayoutGroup>
   );
 }
 

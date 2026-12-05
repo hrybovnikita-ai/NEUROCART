@@ -12,7 +12,13 @@ test("production authentication lifecycle and request validation", { timeout: 90
   const db = new Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
-    env: { ...process.env, BETTER_AUTH_URL: base, GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" },
+    env: {
+      ...process.env,
+      BETTER_AUTH_URL: base,
+      GOOGLE_CLIENT_ID: "",
+      GOOGLE_CLIENT_SECRET: "",
+      NEUROCART_AUTH_INTEGRATION_TEST: "1",
+    },
     stdio: "ignore",
     windowsHide: true,
   });
@@ -24,6 +30,7 @@ test("production authentication lifecycle and request validation", { timeout: 90
       await new Promise(resolve => setTimeout(resolve, 300));
     }
     assert.ok(ready, "test server started");
+    assert.equal((await fetch(`${base}/api/system/health`)).status, 200);
     const post = (path, body, cookie = "", origin = base) => fetch(`${base}/api/auth/${path}`, {
       method: "POST", headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie }, body: JSON.stringify(body),
     });
@@ -39,9 +46,23 @@ test("production authentication lifecycle and request validation", { timeout: 90
       cookie = response.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
       assert.ok(cookie.includes("session_token="));
       assert.ok(response.headers.getSetCookie().some(value => /httponly/i.test(value)));
-      const rows = await db.query('SELECT a.password FROM account a JOIN "user" u ON u.id = a."userId" WHERE u.email = $1', [email]);
+      const rows = await db.query(
+        'SELECT a.password, u."emailVerified" FROM account a JOIN "user" u ON u.id = a."userId" WHERE u.email = $1',
+        [email],
+      );
       assert.equal(rows.rowCount, 1);
       assert.ok(rows.rows[0].password && rows.rows[0].password !== password);
+      // Unverified password accounts must stay unverified so Google cannot silently claim them.
+      assert.equal(rows.rows[0].emailVerified, false);
+    });
+
+    await t.test("serves the NEUROCART OAuth error page instead of the default auth error", async () => {
+      const response = await fetch(`${base}/auth/error?error=account_not_linked`);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      assert.match(html, /NEUROCART/);
+      assert.match(html, /not linked/i);
+      assert.match(html, /password/i);
     });
     await t.test("session survives a separate request", async () => {
       const response = await fetch(`${base}/api/auth/get-session`, { headers: { Cookie: cookie } });
@@ -54,7 +75,7 @@ test("production authentication lifecycle and request validation", { timeout: 90
     });
     await t.test("logout revokes session", async () => {
       assert.equal((await post("sign-out", {}, cookie)).status, 200);
-      const response = await fetch(`${base}/api/auth/get-session`, { headers: { Cookie: cookie } });
+      const response = await fetch(`${base}/api/auth/get-session?disableCookieCache=true`, { headers: { Cookie: cookie } });
       assert.equal(await response.json(), null);
     });
     await t.test("wrong password rejected; correct password signs in", async () => {
@@ -62,6 +83,20 @@ test("production authentication lifecycle and request validation", { timeout: 90
       const response = await post("sign-in/email", { email, password });
       assert.equal(response.status, 200);
       assert.ok(response.headers.getSetCookie().length);
+    });
+    await t.test("accepts sign-in from 127.0.0.1 loopback origin", async () => {
+      const response = await post("sign-in/email", { email, password }, "", "http://127.0.0.1:3107");
+      assert.equal(response.status, 200);
+    });
+    await t.test("existing account signs in with mixed-case email and sets an HttpOnly session cookie", async () => {
+      const mixed = email.replace(/^./, (character) => character.toUpperCase());
+      const response = await post("sign-in/email", { email: mixed, password, rememberMe: true });
+      assert.equal(response.status, 200);
+      const cookies = response.headers.getSetCookie();
+      assert.ok(cookies.some((value) => /session_token=/.test(value) && /httponly/i.test(value)));
+      const cookie = cookies.map((value) => value.split(";")[0]).join("; ");
+      const session = await fetch(`${base}/api/auth/get-session`, { headers: { Cookie: cookie } });
+      assert.equal((await session.json()).user.email, email);
     });
     await t.test("Google sign-in is unavailable without credentials", async () => {
       assert.ok((await post("sign-in/social", { provider: "google", callbackURL: "/" })).status >= 400);

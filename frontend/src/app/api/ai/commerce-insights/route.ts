@@ -3,6 +3,8 @@ import { z } from "zod";
 import { callAIEngine } from "@/lib/ai-engine";
 import { withAuthenticatedUser, success } from "@/lib/api/http";
 import { prisma } from "@/lib/prisma";
+import { recordExecution } from "@/lib/services/ai-platform";
+import { recordAiPrediction } from "@/lib/services/workspace";
 
 const insightSchema = z.object({
   status: z.string(),
@@ -43,6 +45,7 @@ export function GET(request: Request) {
       customer.orders.length,
       customer.orders.reduce((sum, order) => sum + Number(order.total), 0),
     ]);
+    const started = Date.now();
     const [forecast, segments, anomalies] = await Promise.all([
       callAIEngine("/insights/forecast", {
         method: "POST",
@@ -52,7 +55,7 @@ export function GET(request: Request) {
       callAIEngine("/insights/segments", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ points }),
+        body: JSON.stringify({ points, clusters: Math.min(3, Math.max(2, Math.floor(points.length / 3) || 2)) }),
       }, insightSchema),
       callAIEngine("/insights/anomalies", {
         method: "POST",
@@ -60,8 +63,9 @@ export function GET(request: Request) {
         body: JSON.stringify({ values: sales }),
       }, insightSchema),
     ]);
-    return success({
-      label: "Computed from your orders. No model accuracy is claimed.",
+    const latencyMs = Date.now() - started;
+    const payload = {
+      label: "Computed from your orders with confidence scores only where the local models report justified statistics.",
       history: rows.map((row) => ({
         date: row.day.toISOString(),
         orders: row.orders,
@@ -70,6 +74,28 @@ export function GET(request: Request) {
       forecast,
       segments,
       anomalies,
+    };
+    const metrics = {
+      days: 30,
+      customers: points.length,
+      historyPoints: rows.length,
+      latencyMs,
+    };
+    await recordAiPrediction(ownerId, {
+      kind: "commerce-insights",
+      model: "local-ai-engine",
+      input: { days: 30, customers: points.length },
+      output: JSON.parse(JSON.stringify({ forecast, segments, anomalies })) as Prisma.InputJsonValue,
+      latencyMs,
+      metrics,
     });
+    await recordExecution(ownerId, {
+      route: "/insights/commerce",
+      modelKey: "demand-forecast",
+      ok: true,
+      latencyMs,
+      metrics,
+    });
+    return success(payload);
   });
 }

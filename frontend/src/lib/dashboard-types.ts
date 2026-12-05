@@ -1,18 +1,26 @@
+export type DashboardRange = 7 | 30 | 90;
+
 export type DashboardOverview = {
+  rangeDays: DashboardRange;
+  currency: string;
+  totalRevenue: number;
   totalProducts: number;
-  totalCustomers: number;
   totalOrders: number;
+  totalCustomers: number;
+  activeCustomers: number;
   inventoryUnits: number;
-  orderSeries: Array<{ day: string; orders: number }>;
+  aiPredictions: number;
+  orderSeries: Array<{ day: string; orders: number; revenue: number }>;
+  recentOrders: Array<{
+    id: string;
+    orderNumber: string;
+    customerName: string;
+    status: string;
+    total: number;
+    currency: string;
+    orderedAt: string;
+  }>;
+  topProducts: Array<{ name: string; units: number; revenue: number }>;
 };
 
-export type SystemHealth = {
-  status: "ok" | "degraded";
-  database: "online" | "offline";
-  aiEngine: "online" | "offline";
-  models: {
-    recommendations: "ready" | "unavailable";
-    visualSearch: "ready" | "weights-download-on-first-use";
-  } | null;
-  checkedAt: string;
-};
+export type { SystemHealth } from "@/lib/system-health-schema";
