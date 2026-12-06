@@ -9,6 +9,11 @@ function asNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function pctChange(current: number, previous: number) {
+  if (previous === 0) return current === 0 ? 0 : 100;
+  return Number((((current - previous) / previous) * 100).toFixed(1));
+}
+
 export async function getDashboardOverview(
   ownerId: string,
   rangeDays: DashboardRange = 7,
@@ -16,14 +21,23 @@ export async function getDashboardOverview(
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
   start.setUTCDate(start.getUTCDate() - (rangeDays - 1));
+  const previousStart = new Date(start);
+  previousStart.setUTCDate(previousStart.getUTCDate() - rangeDays);
+  const previousEnd = new Date(start);
+  previousEnd.setUTCMilliseconds(previousEnd.getUTCMilliseconds() - 1);
 
   const orderWhere = {
     ownerId,
     status: { notIn: excludedStatuses },
     orderedAt: { gte: start },
   } as const;
+  const previousWhere = {
+    ownerId,
+    status: { notIn: excludedStatuses },
+    orderedAt: { gte: previousStart, lte: previousEnd },
+  } as const;
 
-  const [products, customers, orders, revenue, daily, recent, top] = await prisma.$transaction([
+  const [products, customers, orders, revenue, previousOrders, previousRevenue, daily, recent, top] = await prisma.$transaction([
     prisma.product.aggregate({
       where: { ownerId },
       _count: { _all: true },
@@ -33,6 +47,11 @@ export async function getDashboardOverview(
     prisma.order.count({ where: orderWhere }),
     prisma.order.aggregate({
       where: orderWhere,
+      _sum: { total: true },
+    }),
+    prisma.order.count({ where: previousWhere }),
+    prisma.order.aggregate({
+      where: previousWhere,
       _sum: { total: true },
     }),
     prisma.$queryRaw<Array<{ day: Date; orders: number; revenue: unknown }>>(Prisma.sql`
@@ -94,16 +113,23 @@ export async function getDashboardOverview(
     where: { ownerId, isActive: true, stock: { gt: 0 } },
   });
 
+  const totalRevenue = asNumber(revenue._sum.total);
+  const previousRevenueTotal = asNumber(previousRevenue._sum.total);
+
   return {
     rangeDays,
     currency: recent[0]?.currency ?? "USD",
-    totalRevenue: asNumber(revenue._sum.total),
+    totalRevenue,
     totalProducts: products._count._all,
     totalCustomers: customers,
     activeCustomers,
     totalOrders: orders,
     inventoryUnits: products._sum.stock ?? 0,
     aiPredictions,
+    previousRevenue: previousRevenueTotal,
+    previousOrders,
+    revenueChangePct: pctChange(totalRevenue, previousRevenueTotal),
+    ordersChangePct: pctChange(orders, previousOrders),
     orderSeries,
     recentOrders: recent.map((order) => ({
       id: order.id,

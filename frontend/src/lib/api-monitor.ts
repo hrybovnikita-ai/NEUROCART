@@ -46,3 +46,9 @@ export function apiMonitorSummary() {
     recent: recent.slice(0, 40),
   };
 }
+
+/** Never expose another account's paths, identifiers or request activity. */
+export function accountApiMonitor(ownerId: string) {
+  const entries = recent.filter(row => row.ownerId === ownerId).map(({ path, method, status, durationMs, at }) => ({ path, method, status, durationMs, at }));
+  return { recent: entries.slice(0, 40), requests: entries.length, avgLatencyMs: entries.length ? entries.reduce((sum, row) => sum + row.durationMs, 0) / entries.length : 0, errors: entries.filter(row => row.status >= 400).length };
+}

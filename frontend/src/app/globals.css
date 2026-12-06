@@ -10,13 +10,14 @@
   --nc-lime-dim: #84cc16;
   --background: var(--nc-black);
   --foreground: #ededed;
+  --nc-header-offset: 72px;
 
   --radius-control: 12px;
   --radius-button: 14px;
-  --radius-card: 16px;
-  --radius-cta: 14px;
+  --radius-card: 15px;
+  --radius-cta: 25px;
   --radius-navbar: 16px;
-  --radius-nav-pill: 14px;
+  --radius-nav-pill: 25px;
   --radius-auth-card: 16px;
   --radius-auth-button: 14px;
   --radius-auth-control: 12px;
@@ -291,17 +292,65 @@ body {
   width: 100%;
   max-width: 1800px;
   margin-inline: auto;
+  min-width: 0;
+}
+
+.nc-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 14px;
+}
+
+.nc-table-scroll table {
+  min-width: 560px;
+}
+
+.nc-chart-frame {
+  width: 100%;
+  min-width: 0;
+  min-height: 220px;
+  height: clamp(220px, 42vw, 320px);
+}
+
+@media (min-width: 768px) {
+  .nc-chart-frame {
+    height: 288px;
+  }
 }
 
 @media (min-width: 1920px) {
   .nc-page-shell {
     max-width: 2000px;
   }
+
+  .nc-chart-frame {
+    height: 320px;
+  }
 }
 
 @media (min-width: 2560px) {
   .nc-page-shell {
     max-width: 2200px;
+  }
+}
+
+@media (min-width: 3840px) {
+  .nc-page-shell {
+    max-width: 2600px;
+  }
+}
+
+@media (max-width: 359px) {
+  .nc-btn-nav {
+    padding-inline: 0.65rem;
+    font-size: 0.7rem;
+  }
+
+  .nc-auth-panel {
+    padding: 1rem !important;
   }
 }
 
@@ -455,6 +504,57 @@ dialog::backdrop {
   transition: opacity var(--nc-duration) var(--nc-ease);
 }
 
+html[data-theme="high-contrast"] {
+  --nc-purple: #d8b4fe;
+  --nc-lime: #bef264;
+  --glass-bg: rgba(255, 255, 255, 0.07);
+  --glass-border: rgba(255, 255, 255, 0.22);
+}
+
+html[data-theme="light"] {
+  --nc-black: #f4f4f8;
+  --nc-black-elevated: #ffffff;
+  --nc-black-glass: #eef0f7;
+  --background: #f4f4f8;
+  --foreground: #18181b;
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-hover: rgba(255, 255, 255, 0.88);
+  --glass-bg-strong: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(24, 24, 27, 0.1);
+}
+
+html[data-accent="lime"] {
+  --nc-purple: #84cc16;
+  --nc-purple-bright: #a3e635;
+}
+
+html[data-accent="cyan"] {
+  --nc-purple: #06b6d4;
+  --nc-purple-bright: #22d3ee;
+}
+
+html[data-glass="solid"] {
+  --glass-blur: blur(8px) saturate(120%);
+  --glass-bg: rgba(16, 16, 25, 0.92);
+}
+
+html[data-glass="airy"] {
+  --glass-blur: blur(22px) saturate(160%);
+  --glass-bg: rgba(255, 255, 255, 0.03);
+}
+
+html[data-density="compact"] {
+  --nc-header-offset: 64px;
+}
+
+html[data-density="compact"] .nc-card {
+  padding: 0.85rem;
+}
+
+html[data-density="compact"] .nc-control {
+  padding-block: 0.45rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nc-btn,
   .nc-card,
@@ -470,6 +570,21 @@ dialog::backdrop {
   .nc-btn:active:not(:disabled) {
     transform: none;
   }
+}
+
+html[data-reduce-motion="true"] .nc-btn,
+html[data-reduce-motion="true"] .nc-card,
+html[data-reduce-motion="true"] .nc-control,
+html[data-reduce-motion="true"] .nc-glass,
+html[data-reduce-motion="true"] .nc-glass-strong,
+html[data-reduce-motion="true"] .nc-liquid-glass,
+html[data-reduce-motion="true"] .nc-gradient-border,
+html[data-reduce-motion="true"] .nc-navbar-shell {
+  transition: none !important;
+}
+
+html[data-reduce-motion="true"] .nc-btn:active:not(:disabled) {
+  transform: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {

@@ -6,15 +6,19 @@ import { auth } from "@/lib/auth";
 import { googleOAuthEnabled } from "@/lib/auth-config";
 import { getDashboardOverview } from "@/lib/services/dashboard";
 import Dashboard from "@/components/dashboard/Dashboard";
+import WorkspaceShellFallback from "@/components/layout/WorkspaceShellFallback";
 
 async function Workspace() {
   await connection();
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({
+    headers: await headers(),
+    query: { disableCookieCache: true },
+  });
   if (!session) redirect("/sign-in");
-  const overview = session ? await getDashboardOverview(session.user.id) : null;
+  const overview = await getDashboardOverview(session.user.id);
   return (
     <Dashboard
-      user={session ? { name: session.user.name, email: session.user.email } : null}
+      user={{ name: session.user.name, email: session.user.email }}
       overview={overview}
       googleOAuthEnabled={googleOAuthEnabled}
     />
@@ -23,11 +27,7 @@ async function Workspace() {
 
 export default function DashboardPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="nc-mesh-bg min-h-screen p-8 text-lime-400">Loading workspace…</div>
-      }
-    >
+    <Suspense fallback={<WorkspaceShellFallback label="Loading workspace…" />}>
       <Workspace />
     </Suspense>
   );

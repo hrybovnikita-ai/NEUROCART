@@ -168,3 +168,41 @@ export async function listBackupRecords(ownerId: string) {
     createdAt: row.createdAt.toISOString(),
   }));
 }
+
+/** Isolated dry-run restore: verifies payload and returns a recovery plan without writing production data. */
+export async function planBackupRestore(ownerId: string, fileName: string) {
+  if (process.env.NEUROCART_ALLOW_BACKUP_RESTORE !== "1") {
+    return {
+      ok: false,
+      mode: "blocked",
+      reason: "Restore requires NEUROCART_ALLOW_BACKUP_RESTORE=1 in an isolated test environment.",
+    };
+  }
+  const record = await prisma.backupRecord.findFirst({
+    where: { ownerId, fileName, status: "succeeded" },
+  });
+  if (!record?.checksum) {
+    return { ok: false, mode: "missing", reason: "Backup record was not found for this workspace." };
+  }
+  const filePath = resolve(backupDir(), fileName);
+  const body = await readFile(filePath);
+  const checksum = createHash("sha256").update(body).digest("hex");
+  if (checksum !== record.checksum) {
+    return { ok: false, mode: "corrupt", reason: "Checksum mismatch — restore aborted.", expected: record.checksum, actual: checksum };
+  }
+  const payload = JSON.parse(body.toString("utf8")) as {
+    counts?: { products?: number; customers?: number; orders?: number; datasets?: number };
+    ownerId?: string;
+  };
+  if (payload.ownerId && payload.ownerId !== ownerId) {
+    return { ok: false, mode: "isolation", reason: "Backup owner does not match the signed-in workspace." };
+  }
+  return {
+    ok: true,
+    mode: "dry-run",
+    fileName,
+    checksum,
+    counts: payload.counts ?? {},
+    note: "Dry-run only. No production rows were mutated.",
+  };
+}

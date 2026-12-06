@@ -83,14 +83,19 @@ export async function cacheGetOrSet<T>(
   loader: () => Promise<T>,
   tags?: string[],
 ): Promise<T> {
+  // Capture generation before any await so invalidation during Redis I/O
+  // cannot stamp a load that started under a previous cache epoch.
+  const epoch = generation;
   const cached = await cacheGetAsync<T>(key);
+  if (epoch !== generation) {
+    return cacheGetOrSet(key, ttlMs, loader, tags);
+  }
   if (cached !== undefined) return cached;
   const existing = inflight.get(key) as Promise<T> | undefined;
   if (existing) return existing;
-  const loadedGeneration = generation;
   const promise = loader()
     .then((value) => {
-      if (loadedGeneration === generation) cacheSet(key, value, ttlMs, tags);
+      if (epoch === generation) cacheSet(key, value, ttlMs, tags);
       return value;
     })
     .finally(() => {

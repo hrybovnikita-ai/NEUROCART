@@ -23,6 +23,15 @@ export const WEBHOOK_EVENTS = [
   "report.generated",
   "backup.completed",
   "ai.prediction",
+  "scheduler.fired",
+  "schema.snapshot",
+  "record.revision",
+  "file.uploaded",
+  "file.deleted",
+  "ai.drift.detected",
+  "ai.neural.saved",
+  "qa.bug.reported",
+  "resource.limit.hit",
 ] as const;
 
 const DEFAULT_MAX_ATTEMPTS = 5;

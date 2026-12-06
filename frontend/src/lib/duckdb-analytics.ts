@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
 
 export type DuckDbEvaluation = {
   recommended: boolean;
@@ -9,17 +8,45 @@ export type DuckDbEvaluation = {
   note: string;
 };
 
+/**
+ * Optional native DuckDB loader.
+ * Uses a runtime Function so Turbopack/webpack do not hard-resolve the package
+ * (DuckDB is optional and often absent on Windows/CI).
+ */
+function tryRequireDuckDb():
+  | {
+      Database: new (path: string) => {
+        all: (
+          sql: string,
+          cb: (err: Error | null, rows: Array<Record<string, unknown>>) => void,
+        ) => void;
+        close: (cb?: (err: Error | null) => void) => void;
+      };
+    }
+  | null {
+  if (process.env.NEUROCART_ENABLE_DUCKDB !== "1") return null;
+  try {
+    const requireRuntime = new Function(
+      "id",
+      "return require(id);",
+    ) as (id: string) => {
+      Database: new (path: string) => {
+        all: (
+          sql: string,
+          cb: (err: Error | null, rows: Array<Record<string, unknown>>) => void,
+        ) => void;
+        close: (cb?: (err: Error | null) => void) => void;
+      };
+    };
+    return requireRuntime(["duck", "db"].join(""));
+  } catch {
+    return null;
+  }
+}
+
 /** Evaluate DuckDB without requiring a native install in the default runtime. */
 export function evaluateDuckDb(): DuckDbEvaluation {
-  let installed = false;
-  try {
-    // Optional native package — absent by default on Windows CI images.
-    const pkg = ["duck", "db"].join("");
-    const resolved = createRequire(import.meta.url).resolve(pkg);
-    installed = Boolean(resolved);
-  } catch {
-    installed = false;
-  }
+  const installed = Boolean(tryRequireDuckDb());
   return {
     recommended: true,
     package: "duckdb",
@@ -31,7 +58,7 @@ export function evaluateDuckDb(): DuckDbEvaluation {
     ],
     note: installed
       ? "DuckDB is installed and can analyze large CSV exports without stressing PostgreSQL."
-      : "DuckDB is recommended for heavy CSV analytics. It is optional and not required for core NEUROCART OLTP workloads. Use PostgreSQL + the built-in CSV/JSON import-export APIs for day-to-day data movement.",
+      : "DuckDB is recommended for heavy CSV analytics. It is optional and not required for core NEUROCART OLTP workloads. Set NEUROCART_ENABLE_DUCKDB=1 after installing the duckdb package to enable it.",
   };
 }
 
@@ -54,7 +81,7 @@ export function summarizeCsvText(csv: string) {
 
 /**
  * Local CSV analytics without requiring native DuckDB.
- * When `duckdb` is installed, prefer `analyzeCsvWithDuckDb` for larger files.
+ * When DuckDB is enabled and installed, prefer this for larger files.
  */
 export function analyzeCsvAggregates(csv: string, groupBy?: string) {
   const summary = summarizeCsvText(csv);
@@ -85,23 +112,12 @@ export function analyzeCsvAggregates(csv: string, groupBy?: string) {
 
 export async function analyzeCsvWithDuckDb(csv: string) {
   const fallback = analyzeCsvAggregates(csv);
-  if (!evaluateDuckDb().installed) return fallback;
+  const duckdb = tryRequireDuckDb();
+  if (!duckdb) return fallback;
   try {
     const { writeFile, unlink, mkdtemp } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
-    const require = createRequire(import.meta.url);
-    // Optional native dependency (dynamic name avoids bundler hard-resolve).
-    const pkg = ["duck", "db"].join("");
-    const duckdb = require(pkg) as {
-      Database: new (path: string) => {
-        all: (
-          sql: string,
-          cb: (err: Error | null, rows: Array<Record<string, unknown>>) => void,
-        ) => void;
-        close: (cb?: (err: Error | null) => void) => void;
-      };
-    };
     const dir = await mkdtemp(join(tmpdir(), "neurocart-duck-"));
     const file = join(dir, "data.csv");
     await writeFile(file, csv, "utf8");

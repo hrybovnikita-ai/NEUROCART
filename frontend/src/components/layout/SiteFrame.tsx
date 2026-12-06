@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
+import CommandCenter from "@/components/layout/CommandCenter";
 import TopNavbar from "@/components/layout/TopNavbar";
 import Footer from "@/components/landing/Footer";
 import PageTransition from "@/components/motion/PageTransition";
@@ -61,11 +62,15 @@ export default function SiteFrame({
   function navigateWorkspace(page: string) {
     setSidebarOpen(false);
     setNotificationsOpen(false);
-    if (page === "Overview") {
-      router.push(user ? "/dashboard" : "/");
+    if (!user) {
+      router.push(page === "Overview" ? "/" : "/sign-in");
       return;
     }
-    router.push(user ? "/dashboard" : "/sign-in");
+    if (page === "Overview") {
+      router.push("/dashboard");
+      return;
+    }
+    router.push(`/dashboard?page=${encodeURIComponent(page)}`);
   }
 
   return (
@@ -86,6 +91,7 @@ export default function SiteFrame({
       />
 
       <main className="relative min-w-0 w-full overflow-x-hidden">
+        <CommandCenter onNavigate={navigateWorkspace} />
         <TopNavbar
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
@@ -94,6 +100,7 @@ export default function SiteFrame({
           showConnectionBadges
           notificationsOpen={notificationsOpen}
           onToggleNotifications={() => setNotificationsOpen((previous) => !previous)}
+          onNavigate={navigateWorkspace}
         />
 
         <div className="nc-page-shell space-y-5 p-4 sm:p-5 md:px-8 md:pb-8 min-[1920px]:space-y-6">

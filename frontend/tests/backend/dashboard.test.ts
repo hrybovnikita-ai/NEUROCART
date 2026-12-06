@@ -36,6 +36,10 @@ describe("getDashboardOverview", () => {
     expect(overview.inventoryUnits).toBe(42);
     expect(overview.totalRevenue).toBe(19.5);
     expect(overview.aiPredictions).toBe(2);
+    expect(overview.previousOrders).toBe(7);
+    expect(overview.previousRevenue).toBe(19.5);
+    expect(overview.revenueChangePct).toBe(0);
+    expect(overview.ordersChangePct).toBe(0);
     expect(overview.orderSeries).toHaveLength(7);
     expect(overview.recentOrders).toEqual([]);
     expect(overview.topProducts).toEqual([]);

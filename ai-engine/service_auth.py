@@ -98,6 +98,10 @@ def required_scopes_for_path(path: str) -> set[str]:
         return {"ai:train"}
     if path.startswith(_EVALUATE_PREFIX):
         return {"ai:evaluate", "ai:train"}
+    if path.startswith("/advanced/neural") or path.startswith("/advanced/recommendations"):
+        return {"ai:train", "ai:infer"}
+    if path.startswith("/advanced/drift") or path.startswith("/advanced/resources"):
+        return {"ai:evaluate", "ai:infer"}
     return {"ai:infer"}
 
 

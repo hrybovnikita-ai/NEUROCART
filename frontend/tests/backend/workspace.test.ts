@@ -4,7 +4,7 @@ const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(),
   userProfile: { upsert: vi.fn(), update: vi.fn() },
   userSettings: { upsert: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn() },
-  notification: { count: vi.fn(), create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  notification: { count: vi.fn(), create: vi.fn(), upsert: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   user: { findUnique: vi.fn(), update: vi.fn() },
   product: { findMany: vi.fn() },
   aiPrediction: { create: vi.fn(), count: vi.fn(), findMany: vi.fn() },
@@ -15,7 +15,9 @@ vi.mock("@/lib/services/transaction", () => ({
   inventoryTransaction: async (work: (tx: typeof prismaMock) => Promise<unknown>) => work(prismaMock),
 }));
 
+import { Prisma } from "@prisma/client";
 import {
+  ensureWorkspaceDefaults,
   getInventory,
   getProfile,
   getSettings,
@@ -49,7 +51,22 @@ describe("workspace services", () => {
       lowStockThreshold: 5,
       preferredCurrency: "USD",
       dashboardRangeDays: 7,
+      themePreset: "neurocart-dark",
+      themeMode: "dark",
+      accentColor: "purple",
+      glassLevel: "balanced",
+      sidebarMode: "expanded",
+      uiDensity: "comfortable",
+      reduceMotion: false,
+      preferredFramework: "pytorch",
+      aiConfidenceFloor: 0.5,
+      autoQueueTraining: false,
+      loginAlerts: true,
+      retainAiHistory: true,
+      shareUsageAnalytics: false,
+      dashboardWidgets: "kpis,chart,orders,products,insights,health,actions",
     });
+    prismaMock.notification.upsert.mockResolvedValue({});
     prismaMock.product.findMany.mockResolvedValue([
       {
         id: "p1",
@@ -81,6 +98,18 @@ describe("workspace services", () => {
     expect(profile.email).toBe("ada@example.com");
     expect(profile.company).toBe("NEUROCART");
     expect(prismaMock.userProfile.upsert).toHaveBeenCalled();
+  });
+
+  it("tolerates concurrent bootstrap unique conflicts (P2002)", async () => {
+    prismaMock.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "test",
+        meta: { target: ["userId"] },
+      }),
+    );
+    await expect(ensureWorkspaceDefaults("owner-a")).resolves.toBeUndefined();
+    expect(prismaMock.notification.upsert).toHaveBeenCalled();
   });
 
   it("summarizes inventory using the low-stock threshold", async () => {

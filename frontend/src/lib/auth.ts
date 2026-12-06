@@ -36,8 +36,15 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 7,
-    updateAge: 60 * 60 * 24,
+    // Persistent cross-device sessions stored in PostgreSQL via the Prisma adapter.
+    expiresIn: 60 * 60 * 24 * 14,
+    updateAge: 60 * 60 * 12,
+    freshAge: 60 * 60 * 24,
+    // Cookie cache would keep revoked sessions valid until maxAge — disable so
+    // Settings session revoke / Sign Out take effect immediately across devices.
+    cookieCache: {
+      enabled: false,
+    },
   },
   advanced: {
     useSecureCookies: betterAuthBaseURL.startsWith("https://"),
@@ -45,6 +52,7 @@ export const auth = betterAuth({
       sameSite: "lax",
       path: "/",
       httpOnly: true,
+      secure: betterAuthBaseURL.startsWith("https://"),
     },
   },
   emailAndPassword: {
@@ -69,7 +77,10 @@ export const auth = betterAuth({
         google: {
           clientId: process.env.GOOGLE_CLIENT_ID!,
           clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+          // Force account chooser so users can pick the matching verified Google email.
           prompt: "select_account",
+          accessType: "offline",
+          scope: ["openid", "email", "profile"],
           ...(googleRedirectUri ? { redirectURI: googleRedirectUri } : {}),
         },
       }
@@ -78,8 +89,11 @@ export const auth = betterAuth({
     account: {
       create: {
         after: async (account) => {
-          // Explicit Google linking from an authenticated session proves email ownership
-          // via Google's verified identity for the same address.
+          // Google Account rows are only created after Better Auth linking rules pass:
+          // - new Google identity → new user, or
+          // - explicit linkSocial() from a signed-in session with matching email, or
+          // - implicit link when local emailVerified is already true.
+          // Marking emailVerified here never auto-links cold Google sign-in to unverified passwords.
           if (account.providerId !== "google") return;
           await prisma.user.updateMany({
             where: { id: account.userId, emailVerified: false },

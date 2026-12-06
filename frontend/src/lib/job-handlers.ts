@@ -5,6 +5,7 @@ import { runTrainingStudio } from "@/lib/services/training-studio";
 import { log } from "@/lib/logging";
 import { runSupervisedTraining } from "@/lib/services/supervised";
 import { supervisedTrainingSchema } from "@/lib/supervised-schema";
+import { tickScheduledTasks } from "@/lib/services/scheduler";
 
 let registered = false;
 
@@ -37,6 +38,10 @@ export function ensureJobHandlers() {
       modelKey: "churn",
       metrics,
     } as Prisma.InputJsonValue;
+  });
+  registerJobHandler("scheduler.tick", async () => {
+    const result = await tickScheduledTasks();
+    return result as Prisma.InputJsonValue;
   });
   registered = true;
 }

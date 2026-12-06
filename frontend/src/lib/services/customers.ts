@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { ApiError } from "@/lib/api/http";
 import type { PaginationQuery } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
+import { captureRecordRevision } from "@/lib/services/record-history";
 import { offset, pagination } from "./pagination";
 
 export async function listCustomers(ownerId: string, query: PaginationQuery) {
@@ -27,11 +28,19 @@ export async function listCustomers(ownerId: string, query: PaginationQuery) {
   return { data, pagination: pagination(query.page, query.limit, total) };
 }
 
-export function createCustomer(
+export async function createCustomer(
   ownerId: string,
   input: Omit<Prisma.CustomerUncheckedCreateInput, "ownerId">
 ) {
-  return prisma.customer.create({ data: { ...input, ownerId } });
+  const customer = await prisma.customer.create({ data: { ...input, ownerId } });
+  await captureRecordRevision({
+    ownerId,
+    entityType: "customer",
+    entityId: customer.id,
+    action: "create",
+    snapshot: customer as unknown as Prisma.InputJsonValue,
+  }).catch(() => undefined);
+  return customer;
 }
 
 export async function getCustomer(ownerId: string, id: string) {
@@ -50,7 +59,15 @@ export async function updateCustomer(
     data: input,
   });
   if (result.count === 0) throw new ApiError(404, "not_found", "Customer was not found.");
-  return getCustomer(ownerId, id);
+  const customer = await getCustomer(ownerId, id);
+  await captureRecordRevision({
+    ownerId,
+    entityType: "customer",
+    entityId: id,
+    action: "update",
+    snapshot: customer as unknown as Prisma.InputJsonValue,
+  }).catch(() => undefined);
+  return customer;
 }
 
 export async function deleteCustomer(ownerId: string, id: string) {

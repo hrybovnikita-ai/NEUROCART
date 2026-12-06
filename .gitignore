@@ -2,6 +2,8 @@
 **/.env
 **/.env.*
 !**/.env.example
+**/.local/
+frontend/frontend/
 
 # Dependencies and builds
 **/node_modules/

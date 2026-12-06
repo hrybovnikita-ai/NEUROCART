@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const viewports = [
+  { name: "compact-320", width: 320, height: 720 },
   { name: "mobile", width: 390, height: 844 },
   { name: "tablet", width: 768, height: 1024 },
   { name: "1080p", width: 1920, height: 1080 },
@@ -54,5 +55,15 @@ test.describe("visual polish across key surfaces", () => {
     const box = await panel.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(280);
     expect(box?.width ?? 9999).toBeLessThanOrEqual(520);
+  });
+
+  test("auth form fits 320px without horizontal overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/sign-in");
+    await expect(page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    const panel = page.locator(".nc-auth-panel").first();
+    const box = await panel.boundingBox();
+    expect(box?.width ?? 999).toBeLessThanOrEqual(320);
   });
 });

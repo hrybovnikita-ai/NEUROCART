@@ -49,6 +49,7 @@ export function MarketingHero({
             <Link
               href={primaryHref}
               className="nc-btn nc-btn-primary inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold"
+              style={{ borderRadius: 25 }}
             >
               {primaryLabel}
               <ArrowUpRight size={16} />
@@ -59,6 +60,7 @@ export function MarketingHero({
               <Link
                 href={secondaryHref}
                 className="nc-btn nc-control inline-flex items-center justify-center gap-2 border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold"
+                style={{ borderRadius: 25 }}
               >
                 {secondaryLabel}
               </Link>

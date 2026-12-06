@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { LayoutGroup, motion } from "framer-motion";
 import Sidebar from "@/components/layout/Sidebar";
 import TopNavbar from "@/components/layout/TopNavbar";
@@ -12,7 +12,12 @@ import BusinessOverview from "@/components/dashboard/BusinessOverview";
 import CommerceWorkspace from "@/components/dashboard/CommerceWorkspace";
 import LandingSections from "@/components/landing/LandingSections";
 import Footer from "@/components/landing/Footer";
+import CommandCenter from "@/components/layout/CommandCenter";
+import ProductTour from "@/components/onboarding/ProductTour";
+import PwaRegister from "@/components/pwa/PwaRegister";
 import { systemHealthSchema, type SystemHealth } from "@/lib/system-health-schema";
+import { usePreferencesStore } from "@/lib/stores/preferences";
+import { isWorkspacePage, type WorkspacePage } from "@/lib/workspace-pages";
 
 import {
   BrainCircuit,
@@ -236,10 +241,65 @@ const pageConfig = {
     description: "Score customer churn risk with a local PyTorch model.",
     color: "#f472b6",
   },
+  "Fraud Detection": {
+    icon: Fingerprint,
+    description: "Local IsolationForest fraud scoring for workspace orders.",
+    color: "#fb7185",
+  },
+  "Sentiment Analysis": {
+    icon: Fingerprint,
+    description: "Local lexicon sentiment analysis for feedback and notes.",
+    color: "#38bdf8",
+  },
+  "AutoML Studio": {
+    icon: Cpu,
+    description: "Automated local model training, evaluation, and comparison.",
+    color: "#a3e635",
+  },
+  "Team Workspace": {
+    icon: Users,
+    description: "Invite members with roles and workspace isolation.",
+    color: "#c084fc",
+  },
+  "Feature Flags": {
+    icon: Settings,
+    description: "Toggle advanced modules and gradual rollouts.",
+    color: "#a3e635",
+  },
+  "QA Dashboard": {
+    icon: Activity,
+    description: "Automated readiness signals across RBAC, flags, and health.",
+    color: "#38bdf8",
+  },
   "Training Studio": {
     icon: Cpu,
     description: "Run local model training experiments and track metrics.",
     color: "#c084fc",
+  },
+  "AI Model Studio": {
+    icon: Cpu,
+    description: "Train, evaluate, chart Accuracy/Loss, and version local models.",
+    color: "#a855f7",
+  },
+  "AI Dynamic Pricing": {
+    icon: TrendingUp,
+    description: "Analyze demand elasticity and optimize prices for profit.",
+    color: "#a3e635",
+  },
+  "Smart Inventory Management": {
+    icon: Package,
+    description: "Monitor stock, predict shortages, and send reorder alerts.",
+    color: "#38bdf8",
+  },
+  "AI Data Studio": {
+    icon: Database,
+    description: "Import CSV/JSON/Excel, clean data, and prepare training sets.",
+    color: "#c084fc",
+  },
+  "Developer Control Center": {
+    icon: Activity,
+    description: "CPU, RAM, API latency, PostgreSQL, Redis, and AI Engine status.",
+    color: "#a3e635",
   },
   Settings: {
     icon: Settings,
@@ -281,13 +341,45 @@ export default function Dashboard({
   googleOAuthEnabled?: boolean;
 }) {
   const router = useRouter();
-  const [activePage, setActivePage] = useState("Overview");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const pageFromUrl = searchParams.get("page");
+  const urlPage: WorkspacePage =
+    pageFromUrl && isWorkspacePage(pageFromUrl) ? pageFromUrl : "Overview";
+  const [activePage, setActivePage] = useState<WorkspacePage>(urlPage);
+  const [prevUrlPage, setPrevUrlPage] = useState(urlPage);
+  if (urlPage !== prevUrlPage) {
+    setPrevUrlPage(urlPage);
+    setActivePage(urlPage);
+  }
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [notificationsOpen, setNotificationsOpen] =
     useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [systemHealth, setSystemHealth] = useState<SystemHealth | null>(null);
+
+  const hydratePreferences = usePreferencesStore((state) => state.hydrate);
+  const resetPreferences = usePreferencesStore((state) => state.reset);
+  const setProfileOpen = usePreferencesStore((state) => state.setProfileOpen);
+
+  useEffect(() => {
+    if (!user) {
+      resetPreferences();
+      return;
+    }
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/settings", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) return;
+        hydratePreferences(await response.json());
+      } catch {
+        // Appearance sync is best-effort; Settings page remains authoritative.
+      }
+    })();
+    return () => controller.abort();
+  }, [hydratePreferences, resetPreferences, user]);
 
   useEffect(() => {
     let active = true;
@@ -337,6 +429,17 @@ export default function Dashboard({
     ? overview.orderSeries.map(({ day, orders }) => ({ day, actual: orders }))
     : chartData;
 
+  const workspaceHref = useMemo(() => {
+    return (page: WorkspacePage) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (page === "Overview") params.delete("page");
+      else params.set("page", page);
+      const query = params.toString();
+      const base = pathname === "/" && !user ? "/" : "/dashboard";
+      return query ? `${base}?${query}` : base;
+    };
+  }, [pathname, searchParams, user]);
+
   function navigate(page: string) {
     if (!user && page !== "Overview") {
       setSidebarOpen(false);
@@ -344,10 +447,13 @@ export default function Dashboard({
       return;
     }
 
-    setActivePage(page);
+    const next = isWorkspacePage(page) ? page : "Overview";
+    setActivePage(next);
     setSidebarOpen(false);
     setNotificationsOpen(false);
+    setProfileOpen(false);
     setSearch("");
+    router.replace(workspaceHref(next), { scroll: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -392,6 +498,10 @@ export default function Dashboard({
 
       <main className="relative min-w-0 w-full overflow-x-hidden">
 
+        <CommandCenter onNavigate={navigate} />
+        {user ? <ProductTour /> : null}
+        <PwaRegister />
+
         <TopNavbar
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
@@ -402,6 +512,7 @@ export default function Dashboard({
           onToggleNotifications={() =>
             setNotificationsOpen((previous) => !previous)
           }
+          onNavigate={navigate}
         />
 
         {activePage === "Overview" && (
@@ -821,7 +932,15 @@ export default function Dashboard({
             "AI Recommendations",
             "Visual Search",
             "Churn Prediction",
+            "Fraud Detection",
+            "Sentiment Analysis",
+            "AutoML Studio",
             "Training Studio",
+            "AI Model Studio",
+            "AI Dynamic Pricing",
+            "Smart Inventory Management",
+            "AI Data Studio",
+            "Developer Control Center",
             "Datasets",
             "System Health",
             "System Monitoring",
@@ -829,6 +948,9 @@ export default function Dashboard({
             "Data Exchange",
             "Search Engine",
             "Audit Logs",
+            "Team Workspace",
+            "Feature Flags",
+            "QA Dashboard",
             "Webhooks",
             "Reports Center",
             "Backups",

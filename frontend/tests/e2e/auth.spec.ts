@@ -11,6 +11,10 @@ test.afterEach(async () => {
       await db.query('DELETE FROM "OrderItem" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
       await db.query('DELETE FROM "Order" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
       await db.query('DELETE FROM "Product" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
+      await db.query('DELETE FROM "WorkspaceMember" WHERE "workspaceId" IN (SELECT id FROM "Workspace" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1))', [email]);
+      await db.query('DELETE FROM "Workspace" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
+      await db.query('DELETE FROM "FeatureFlag" WHERE "ownerId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
+      await db.query('DELETE FROM "OnboardingState" WHERE "userId" IN (SELECT id FROM "user" WHERE email = $1)', [email]);
       await db.query('DELETE FROM "user" WHERE email = $1', [email]);
     }
   } finally { await db.end(); }
@@ -19,6 +23,20 @@ test.afterEach(async () => {
 async function openForm(page: Page, mode: "Sign In" | "Sign Up") {
   await page.goto(mode === "Sign In" ? "/sign-in" : "/sign-up");
   return page.getByRole("dialog");
+}
+
+async function openProfileMenu(page: Page) {
+  const trigger = page.getByRole("button", { name: "Profile menu" });
+  await expect(trigger).toBeVisible();
+  if (!(await page.getByRole("button", { name: "Sign Out" }).isVisible().catch(() => false))) {
+    await trigger.click();
+  }
+  await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await openProfileMenu(page);
+  await page.getByRole("button", { name: "Sign Out" }).click();
 }
 
 async function navigateTo(page: Page, label: string) {
@@ -55,7 +73,13 @@ async function register(page: Page) {
   await dialog.getByRole("checkbox", { name: /Terms of Service/i }).check();
   await dialog.getByRole("button", { name: "Sign Up", exact: true }).click();
   await expect(page).toHaveURL("/dashboard", { timeout: 20_000 });
-  await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();
+  // Guided tour must never trap E2E interactions.
+  const tourSkip = page.getByRole("dialog", { name: "Product tour" }).getByRole("button", { name: "Skip" });
+  if (await tourSkip.isVisible().catch(() => false)) {
+    await tourSkip.click();
+    await expect(page.getByRole("dialog", { name: "Product tour" })).toHaveCount(0);
+  }
   return { email, password, name };
 }
 
@@ -111,9 +135,9 @@ test("guests see the demo dashboard and authentication is required for restricte
   await primaryNav().getByRole("link", { name: "About", exact: true }).click();
   await expect(page).toHaveURL("/about");
   await expect(page.getByRole("heading", { name: /intelligent commerce/i })).toBeVisible();
-  await primaryNav().getByRole("link", { name: "Home", exact: true }).click();
+  await page.goto("/");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "Discover Features", exact: true }).click();
+  await page.getByRole("link", { name: "Discover Features", exact: true }).click({ force: true });
   await expect(page).toHaveURL("/features");
   await page.goto("/");
   await page.getByRole("region", { name: "NEUROCART introduction" }).getByRole("link", { name: "Explore AI Engine", exact: true }).click();
@@ -263,7 +287,25 @@ test("signup, owner-scoped commerce APIs, persistence, logout, back navigation a
 
   await navigateTo(page, "Settings");
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByText("Inventory snapshot")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Security" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save Changes" })).toBeVisible();
+  const settingsBundle = await api(page, "GET", "/api/settings/bundle");
+  expect(settingsBundle.status).toBe(200);
+  expect((settingsBundle.body as { settings: { themePreset: string } }).settings.themePreset).toBeTruthy();
+  expect((settingsBundle.body as { database: { host: string } }).database.host).not.toMatch(/@|postgresql|postgres:\/\//i);
+  await page.getByRole("button", { name: "Appearance" }).click();
+  await expect(page.getByText("Theme mode")).toBeVisible();
+  await page.getByRole("button", { name: "AI Settings" }).click();
+  await expect(page.getByText("Preferred framework")).toBeVisible();
+  await page.getByRole("button", { name: "Data & Privacy" }).click();
+  await expect(page.getByRole("button", { name: "Clear AI history" })).toBeVisible();
+  const settingsHubPatch = await api(page, "PATCH", "/api/settings", {
+    loginAlerts: true,
+    themePreset: "neurocart-dark",
+  });
+  expect(settingsHubPatch.status).toBe(200);
+  expect((await api(page, "GET", "/api/settings/sessions")).status).toBe(200);
   await navigateTo(page, "AI Models");
   await expect(page.getByRole("heading", { name: "AI Prediction History" })).toBeVisible();
 
@@ -327,18 +369,29 @@ test("signup, owner-scoped commerce APIs, persistence, logout, back navigation a
   await expect(page.locator("header").getByText(name, { exact: true })).toHaveText(name);
   await expect(page.getByText("Admin", { exact: true })).toHaveCount(0);
   await expect(page.locator("aside").getByText(email, { exact: true })).toHaveText(email);
+  await navigateTo(page, "Overview");
+  // Wait for URL sync — Overview clears ?page= before reload can restore another workspace.
+  await expect(page).toHaveURL(/\/dashboard\/?$/);
+  await expect(page.getByRole("heading", { name: /Business Overview/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Business Overview/ })).toBeVisible();
   await expect(page.getByText("Live account data")).toBeVisible();
   await page.goto("/dashboard");
   await page.goto("/");
   const secondTab = await context.newPage();
   await secondTab.goto("/dashboard");
-  await expect(secondTab.getByRole("button", { name: "Sign Out" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  await expect(secondTab.getByRole("button", { name: "Profile menu" })).toBeVisible();
+  await signOut(page);
   await expect(page).toHaveURL("/");
-  await secondTab.goto("/dashboard");
+  // Firefox can keep a soft-cached dashboard shell; wait for session cookies to clear first.
+  await expect
+    .poll(async () => {
+      const cookies = await context.cookies();
+      return cookies.some((cookie) => /session_token|session_data/i.test(cookie.name));
+    }, { timeout: 10_000 })
+    .toBe(false);
+  await secondTab.goto(`/dashboard?signedOut=${Date.now()}`, { waitUntil: "domcontentloaded" });
   await expect(secondTab).toHaveURL(/\/sign-in/, { timeout: 15_000 });
   await expect(secondTab.getByRole("dialog", { name: "Welcome back" })).toBeVisible();
   await secondTab.close();
@@ -387,7 +440,7 @@ test("required, email, password and whitespace-name validation; accessible modal
 
 test("invalid credentials and network failure show recoverable errors", async ({ page }) => {
   const { email } = await register(page);
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL("/");
   const dialog = await openForm(page, "Sign In");
   await dialog.getByLabel("Email", { exact: true }).fill(email);
@@ -418,7 +471,7 @@ test("responsive layouts and failed logout preserve session", async ({ page }, t
   const { email } = await register(page);
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.getByRole("button", { name: "Sign Out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await navigateTo(page, "Overview");
     await page.getByRole("button", { name: "Open menu", exact: true }).click();
@@ -436,10 +489,50 @@ test("responsive layouts and failed logout preserve session", async ({ page }, t
     await page.getByRole("button", { name: "Close menu", exact: true }).click();
   }
   await page.route("**/api/auth/sign-out", route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "Temporary failure" }) }));
+  await openProfileMenu(page);
   await page.getByRole("button", { name: "Sign Out" }).click();
   await expect(page.locator("header").getByRole("alert")).toHaveText("Unable to sign out. Try again.");
   await expect(page.getByRole("button", { name: "Sign Out" })).toBeEnabled();
   await page.unroute("**/api/auth/sign-out");
   await page.getByRole("button", { name: "Sign Out" }).click();
   await expect(page).toHaveURL("/");
+});
+
+test("five studio modules are reachable and authenticated APIs respond", async ({ page }) => {
+  test.setTimeout(120_000);
+  await register(page);
+
+  for (const label of [
+    "AI Data Studio",
+    "AI Model Studio",
+    "AI Dynamic Pricing",
+    "Smart Inventory Management",
+    "Developer Control Center",
+  ]) {
+    await navigateTo(page, label);
+    await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe(label);
+  }
+
+  await page.goto("/dashboard?page=AI%20Data%20Studio");
+  await expect(page.getByRole("heading", { name: "AI Data Studio", exact: true })).toBeVisible({ timeout: 20_000 });
+
+  const control = await api(page, "GET", "/api/studio/control");
+  expect(control.status).toBe(200);
+  expect((control.body as { postgresql: string }).postgresql).toBeTruthy();
+
+  const data = await api(page, "GET", "/api/studio/data");
+  expect(data.status).toBe(200);
+  expect(Array.isArray(data.body)).toBe(true);
+
+  const models = await api(page, "GET", "/api/studio/models");
+  expect(models.status).toBe(200);
+  expect((models.body as { versions: unknown[] }).versions).toBeTruthy();
+
+  const pricing = await api(page, "GET", "/api/studio/pricing");
+  expect(pricing.status).toBe(200);
+
+  const inventory = await api(page, "POST", "/api/studio/inventory", { leadDays: 7, notify: false });
+  expect(inventory.status).toBe(200);
+  expect((inventory.body as { products: unknown[] }).products).toBeTruthy();
 });

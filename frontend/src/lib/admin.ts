@@ -1,6 +1,6 @@
 import type { AuthEnv } from "@/lib/auth-capabilities";
 
-export type AppRole = "USER" | "ADMIN";
+export type AppRole = "USER" | "VIEWER" | "EDITOR" | "ADMIN";
 
 export function parseAdminEmails(env: AuthEnv = process.env): Set<string> {
   return new Set(

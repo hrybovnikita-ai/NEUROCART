@@ -10,6 +10,10 @@ export type DashboardOverview = {
   activeCustomers: number;
   inventoryUnits: number;
   aiPredictions: number;
+  previousRevenue: number;
+  previousOrders: number;
+  revenueChangePct: number;
+  ordersChangePct: number;
   orderSeries: Array<{ day: string; orders: number; revenue: number }>;
   recentOrders: Array<{
     id: string;

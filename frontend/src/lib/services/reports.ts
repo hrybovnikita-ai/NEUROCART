@@ -172,9 +172,20 @@ export async function generateReport(
 
   const bytes = typeof body === "string" ? Buffer.from(body, "utf8") : Buffer.from(body);
   const checksum = createHash("sha256").update(bytes).digest("hex");
+  const definition = await prisma.reportDefinition.create({
+    data: {
+      ownerId,
+      name: `${kind} ${format}`.toUpperCase(),
+      kind,
+      format,
+      parameters: { summary: collected.summary } as Prisma.InputJsonValue,
+      updatedAt: new Date(),
+    },
+  });
   const run = await prisma.reportRun.create({
     data: {
       ownerId,
+      definitionId: definition.id,
       kind,
       format,
       status: "succeeded",

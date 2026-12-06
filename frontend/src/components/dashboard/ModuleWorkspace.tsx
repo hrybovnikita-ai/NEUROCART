@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { AlertCircle, LoaderCircle, Search, Upload } from "lucide-react";
-import GoogleAccountLink from "@/components/auth/GoogleAccountLink";
 import {
   AuditLogWorkspace,
   BackupWorkspace,
@@ -15,7 +14,35 @@ import {
   TrainingStudioWorkspace,
   WebhooksWorkspace,
 } from "@/components/dashboard/PlatformHub";
+import {
+  DataStudioWorkspace,
+  DeveloperControlWorkspace,
+  DynamicPricingWorkspace,
+  ModelStudioWorkspace,
+  SmartInventoryWorkspace,
+} from "@/components/dashboard/StudioHub";
+import SettingsHub from "@/components/dashboard/SettingsHub";
+import {
+  AutoMLHub,
+  FeatureFlagsHub,
+  FraudDetectionHub,
+  QADashboardHub,
+  SentimentHub,
+  TeamWorkspaceHub,
+} from "@/components/dashboard/AdvancedHub";
+import {
+  DriftLabHub,
+  EventBusHub,
+  FileManagerHub,
+  NeuralBuilderHub,
+  RecommendationLabHub,
+  ResourceManagerHub,
+  SchemaHistoryHub,
+  TaskSchedulerHub,
+} from "@/components/dashboard/EngineeringHub";
 import { systemHealthSchema, type SystemHealth } from "@/lib/system-health-schema";
+import { AnimatePresence, motion } from "framer-motion";
+import { pageTransition } from "@/lib/motion";
 
 const productSchema = z.object({
   id: z.string(),
@@ -119,8 +146,7 @@ type ModuleResource =
   | { page: "AI Recommendations"; data: { recommendations: Recommendation[]; customers: Customer[] } }
   | { page: "Demand Forecast" | "Customer Insights"; data: z.infer<typeof insightsSchema> }
   | { page: "System Health"; data: Health }
-  | { page: "AI Models"; data: PredictionCollection }
-  | { page: "Settings"; data: { profile: Profile; settings: Settings; inventory: Inventory } };
+  | { page: "AI Models"; data: PredictionCollection };
 
 const pageEndpoints: Record<string, string> = {
   Products: "/api/products?page=1&limit=100",
@@ -132,47 +158,8 @@ const pageEndpoints: Record<string, string> = {
   "Customer Insights": "/api/ai/commerce-insights",
   "System Health": "/api/system/health",
   "AI Models": "/api/ai/predictions?page=1&limit=20",
-  Settings: "/api/settings",
 };
 
-const profileSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  email: z.string(),
-  image: z.string().nullable(),
-  emailVerified: z.boolean(),
-  createdAt: z.string(),
-  bio: z.string().nullable(),
-  company: z.string().nullable(),
-  timezone: z.string(),
-  locale: z.string(),
-});
-const settingsSchema = z.object({
-  emailNotifications: z.boolean(),
-  lowStockThreshold: z.number(),
-  preferredCurrency: z.string(),
-  dashboardRangeDays: z.number(),
-});
-const inventorySchema = z.object({
-  threshold: z.number(),
-  summary: z.object({
-    products: z.number(),
-    units: z.number(),
-    lowStock: z.number(),
-    inactive: z.number(),
-  }),
-  items: z.array(z.object({
-    id: z.string(),
-    name: z.string(),
-    sku: z.string(),
-    category: z.string(),
-    stock: z.number(),
-    isActive: z.boolean(),
-    price: z.string(),
-    lowStock: z.boolean(),
-    updatedAt: z.string(),
-  })),
-});
 const predictionCollectionSchema = z.object({
   page: z.number(),
   limit: z.number(),
@@ -186,9 +173,6 @@ const predictionCollectionSchema = z.object({
     createdAt: z.string(),
   })),
 });
-type Profile = z.infer<typeof profileSchema>;
-type Settings = z.infer<typeof settingsSchema>;
-type Inventory = z.infer<typeof inventorySchema>;
 type PredictionCollection = z.infer<typeof predictionCollectionSchema>;
 const fieldClass = "nc-control min-w-0 px-3 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none";
 const btnPrimary = "nc-btn nc-btn-primary px-4 py-3 text-sm font-semibold disabled:opacity-50";
@@ -227,14 +211,6 @@ async function loadModuleResource(
   }
   if (page === "System Health") return { page, data: await loadJSON(endpoint, systemHealthSchema, signal) };
   if (page === "AI Models") return { page, data: await loadJSON(endpoint, predictionCollectionSchema, signal) };
-  if (page === "Settings") {
-    const [profile, settings, inventory] = await Promise.all([
-      loadJSON("/api/profile", profileSchema, signal),
-      loadJSON("/api/settings", settingsSchema, signal),
-      loadJSON("/api/inventory", inventorySchema, signal),
-    ]);
-    return { page, data: { profile, settings, inventory } };
-  }
   throw new Error("This workspace is not available.");
 }
 
@@ -259,8 +235,9 @@ export default function ModuleWorkspace({
   page: string;
   googleOAuthEnabled?: boolean;
 }) {
+  const endpoint = pageEndpoints[page];
   const [resource, setResource] = useState<ModuleResource | null>(null);
-  const [loading, setLoading] = useState(Boolean(pageEndpoints[page]));
+  const [loading, setLoading] = useState(Boolean(endpoint));
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [draft, setDraft] = useState({ name: "", sku: "", price: "", stock: "" });
@@ -271,8 +248,16 @@ export default function ModuleWorkspace({
   const [searchError, setSearchError] = useState("");
   const [visualResults, setVisualResults] = useState<VisualSearchResponse | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [trackedPage, setTrackedPage] = useState(page);
+  if (page !== trackedPage) {
+    setTrackedPage(page);
+    if (!pageEndpoints[page]) {
+      setLoading(false);
+      setError("");
+      setResource(null);
+    }
+  }
 
-  const endpoint = pageEndpoints[page];
   function reload() {
     setLoading(true);
     setError("");
@@ -283,17 +268,23 @@ export default function ModuleWorkspace({
   useEffect(() => {
     if (!endpoint) return;
     const controller = new AbortController();
-    loadModuleResource(page, controller.signal, selectedCustomerId)
-      .then(setResource)
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : "Unable to load this workspace.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      loadModuleResource(page, controller.signal, selectedCustomerId)
+        .then(setResource)
+        .catch((cause: unknown) => {
+          if (!controller.signal.aborted) {
+            setError(cause instanceof Error ? cause.message : "Unable to load this workspace.");
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [endpoint, page, reloadKey, selectedCustomerId]);
 
   async function createProduct(event: React.FormEvent<HTMLFormElement>) {
@@ -446,25 +437,80 @@ export default function ModuleWorkspace({
           onRetry={reload}
         />
       )}
-      {page === "Settings" && (
-        <SettingsWorkspace
-          bundle={resource?.page === "Settings" ? resource.data : null}
-          loading={loading}
-          error={error}
-          onRetry={reload}
-          googleOAuthEnabled={googleOAuthEnabled}
-        />
-      )}
-      {page === "Database Center" && <DatabaseCenterWorkspace />}
-      {page === "Audit Logs" && <AuditLogWorkspace />}
-      {page === "System Monitoring" && <MonitoringWorkspace />}
-      {page === "Search Engine" && <SearchWorkspace />}
-      {page === "Webhooks" && <WebhooksWorkspace />}
-      {page === "Reports Center" && <ReportsWorkspace />}
-      {page === "Backups" && <BackupWorkspace />}
-      {page === "Churn Prediction" && <ChurnWorkspace />}
-      {page === "Training Studio" && <TrainingStudioWorkspace />}
-      {page === "Data Exchange" && <DataExchangeWorkspace />}
+      <AnimatePresence mode="wait" initial={false}>
+        {[
+          "Settings",
+          "Database Center",
+          "Audit Logs",
+          "System Monitoring",
+          "Search Engine",
+          "Webhooks",
+          "Reports Center",
+          "Backups",
+          "Churn Prediction",
+          "Fraud Detection",
+          "Sentiment Analysis",
+          "AutoML Studio",
+          "Team Workspace",
+          "Feature Flags",
+          "QA Dashboard",
+          "Task Scheduler",
+          "Event Bus",
+          "Schema History",
+          "File Manager",
+          "Neural Network Builder",
+          "Model Drift Lab",
+          "Recommendation Lab",
+          "Resource Manager",
+          "Training Studio",
+          "AI Model Studio",
+          "AI Dynamic Pricing",
+          "Smart Inventory Management",
+          "AI Data Studio",
+          "Developer Control Center",
+          "Data Exchange",
+        ].includes(page) ? (
+          <motion.div
+            key={page}
+            initial={pageTransition.initial}
+            animate={pageTransition.animate}
+            exit={pageTransition.exit}
+            transition={{ duration: 0.22 }}
+            className="space-y-4"
+          >
+            {page === "Settings" && <SettingsHub googleOAuthEnabled={googleOAuthEnabled} />}
+            {page === "Database Center" && <DatabaseCenterWorkspace />}
+            {page === "Audit Logs" && <AuditLogWorkspace />}
+            {page === "System Monitoring" && <MonitoringWorkspace />}
+            {page === "Search Engine" && <SearchWorkspace />}
+            {page === "Webhooks" && <WebhooksWorkspace />}
+            {page === "Reports Center" && <ReportsWorkspace />}
+            {page === "Backups" && <BackupWorkspace />}
+            {page === "Churn Prediction" && <ChurnWorkspace />}
+            {page === "Fraud Detection" && <FraudDetectionHub />}
+            {page === "Sentiment Analysis" && <SentimentHub />}
+            {page === "AutoML Studio" && <AutoMLHub />}
+            {page === "Team Workspace" && <TeamWorkspaceHub />}
+            {page === "Feature Flags" && <FeatureFlagsHub />}
+            {page === "QA Dashboard" && <QADashboardHub />}
+            {page === "Task Scheduler" && <TaskSchedulerHub />}
+            {page === "Event Bus" && <EventBusHub />}
+            {page === "Schema History" && <SchemaHistoryHub />}
+            {page === "File Manager" && <FileManagerHub />}
+            {page === "Neural Network Builder" && <NeuralBuilderHub />}
+            {page === "Model Drift Lab" && <DriftLabHub />}
+            {page === "Recommendation Lab" && <RecommendationLabHub />}
+            {page === "Resource Manager" && <ResourceManagerHub />}
+            {page === "Training Studio" && <TrainingStudioWorkspace />}
+            {page === "AI Model Studio" && <ModelStudioWorkspace />}
+            {page === "AI Dynamic Pricing" && <DynamicPricingWorkspace />}
+            {page === "Smart Inventory Management" && <SmartInventoryWorkspace />}
+            {page === "AI Data Studio" && <DataStudioWorkspace />}
+            {page === "Developer Control Center" && <DeveloperControlWorkspace />}
+            {page === "Data Exchange" && <DataExchangeWorkspace />}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </section>
   );
 }
@@ -962,163 +1008,6 @@ function PredictionsWorkspace({ predictions, loading, error, onRetry }: {
                 </article>
               ))}
             </div>
-      )}
-    </div>
-  );
-}
-
-function SettingsWorkspace({ bundle, loading, error, onRetry, googleOAuthEnabled = false }: {
-  bundle: { profile: Profile; settings: Settings; inventory: Inventory } | null;
-  loading: boolean;
-  error: string;
-  onRetry: () => void;
-  googleOAuthEnabled?: boolean;
-}) {
-  const [name, setName] = useState("");
-  const [company, setCompany] = useState("");
-  const [bio, setBio] = useState("");
-  const [threshold, setThreshold] = useState(5);
-  const [currency, setCurrency] = useState("USD");
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [rangeDays, setRangeDays] = useState(7);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-  const [saveOk, setSaveOk] = useState("");
-  const [inventoryIntel, setInventoryIntel] = useState<{
-    confidence?: number;
-    items: Array<{ id: string; name: string; sku: string; risk: string; recommendedReorder: number; confidence: number }>;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!bundle) return;
-    const timer = window.setTimeout(() => {
-      setName(bundle.profile.name);
-      setCompany(bundle.profile.company ?? "");
-      setBio(bundle.profile.bio ?? "");
-      setThreshold(bundle.settings.lowStockThreshold);
-      setCurrency(bundle.settings.preferredCurrency);
-      setEmailNotifications(bundle.settings.emailNotifications);
-      setRangeDays(bundle.settings.dashboardRangeDays);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [bundle]);
-
-  useEffect(() => {
-    if (!bundle) return;
-  void fetch("/api/ai/inventory-intelligence", { cache: "no-store" })
-    .then(async (response) => (response.ok ? response.json() : null))
-    .then((body) => {
-      if (body?.items) setInventoryIntel(body);
-    })
-    .catch(() => undefined);
-  }, [bundle]);
-
-  async function save() {
-    setSaving(true);
-    setSaveError("");
-    setSaveOk("");
-    try {
-      const [profileResponse, settingsResponse] = await Promise.all([
-        fetch("/api/profile", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name, company: company || null, bio: bio || null }),
-        }),
-        fetch("/api/settings", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            lowStockThreshold: threshold,
-            preferredCurrency: currency,
-            emailNotifications,
-            dashboardRangeDays: rangeDays,
-          }),
-        }),
-      ]);
-      if (!profileResponse.ok || !settingsResponse.ok) throw new Error("Unable to save workspace settings.");
-      setSaveOk("Profile and settings saved.");
-      onRetry();
-    } catch (cause) {
-      setSaveError(cause instanceof Error ? cause.message : "Unable to save workspace settings.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div>
-      <WorkspaceHeading title="Settings" description="Account profile, notification preferences, and live inventory thresholds from PostgreSQL." />
-      <ResourceState loading={loading} error={error} onRetry={onRetry} />
-      {!loading && !error && bundle && (
-        <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              ["Inventory units", bundle.inventory.summary.units],
-              ["Low stock SKUs", bundle.inventory.summary.lowStock],
-              ["Active products", bundle.inventory.summary.products - bundle.inventory.summary.inactive],
-            ].map(([label, value]) => (
-              <div key={label} className="nc-card rounded-[19px] bg-black/20 p-4">
-                <p className="text-xs text-zinc-500">{label}</p>
-                <p className="mt-2 text-2xl font-semibold">{value}</p>
-              </div>
-            ))}
-          </div>
-          <GoogleAccountLink enabled={googleOAuthEnabled} />
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="grid gap-2 text-sm text-zinc-300">Name<input className={fieldClass} value={name} onChange={(event) => setName(event.target.value)} /></label>
-            <label className="grid gap-2 text-sm text-zinc-300">Company<input className={fieldClass} value={company} onChange={(event) => setCompany(event.target.value)} /></label>
-            <label className="grid gap-2 text-sm text-zinc-300 md:col-span-2">Bio<textarea className={fieldClass} rows={3} value={bio} onChange={(event) => setBio(event.target.value)} /></label>
-            <label className="grid gap-2 text-sm text-zinc-300">Low-stock threshold<input type="number" min={0} className={fieldClass} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} /></label>
-            <label className="grid gap-2 text-sm text-zinc-300">Preferred currency<input className={fieldClass} value={currency} onChange={(event) => setCurrency(event.target.value.toUpperCase())} maxLength={3} /></label>
-            <label className="grid gap-2 text-sm text-zinc-300">Dashboard range
-              <select className={fieldClass} value={rangeDays} onChange={(event) => setRangeDays(Number(event.target.value))}>
-                <option value={7} className="bg-[#101019]">7 days</option>
-                <option value={30} className="bg-[#101019]">30 days</option>
-                <option value={90} className="bg-[#101019]">90 days</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-3 text-sm text-zinc-300">
-              <input type="checkbox" checked={emailNotifications} onChange={(event) => setEmailNotifications(event.target.checked)} />
-              Email notifications enabled
-            </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" disabled={saving} onClick={() => void save()} className={btnPrimary}>{saving ? "Saving…" : "Save changes"}</button>
-            {saveOk && <p className="text-sm text-[#A3E635]" role="status">{saveOk}</p>}
-            {saveError && <p className="text-sm text-red-300" role="alert">{saveError}</p>}
-          </div>
-          <div>
-            <h4 className="mb-3 text-sm font-semibold">Inventory snapshot</h4>
-            {bundle.inventory.items.length === 0 ? (
-              <p className="text-sm text-zinc-400">No products yet.</p>
-            ) : (
-              <ul className="space-y-2">
-                {bundle.inventory.items.slice(0, 12).map((item) => (
-                  <li key={item.id} className="nc-card flex items-center justify-between gap-3 rounded-[12px] bg-black/20 px-3 py-2 text-sm">
-                    <span className="truncate">{item.name} · {item.sku}</span>
-                    <span className={item.lowStock ? "text-amber-300" : "text-[#A3E635]"}>{item.stock} units</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {inventoryIntel && inventoryIntel.items.length > 0 && (
-            <div>
-              <h4 className="mb-3 text-sm font-semibold">AI inventory outlook</h4>
-              {typeof inventoryIntel.confidence === "number" && (
-                <p className="mb-3 text-sm text-purple-300">Model confidence: {inventoryIntel.confidence.toFixed(1)}%</p>
-              )}
-              <ul className="space-y-2">
-                {inventoryIntel.items.filter((item) => item.risk !== "stable").slice(0, 8).map((item) => (
-                  <li key={item.id} className="nc-card flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-black/20 px-3 py-2 text-sm">
-                    <span className="truncate">{item.name} · {item.sku}</span>
-                    <span className="text-amber-200">{item.risk} · reorder {item.recommendedReorder}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
       )}
     </div>
   );

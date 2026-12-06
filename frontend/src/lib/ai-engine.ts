@@ -20,6 +20,9 @@ const engineHealthSchema = z.object({
     monitoring: modelStateSchema.optional(),
     churn: modelStateSchema.optional(),
     trainingStudio: modelStateSchema.optional(),
+    dataStudio: modelStateSchema.optional(),
+    dynamicPricing: modelStateSchema.optional(),
+    smartInventory: modelStateSchema.optional(),
   }),
   monitoring: z.object({
     requestsTotal: z.number(),

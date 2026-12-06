@@ -11,6 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:auth:check": "node scripts/inspect-auth-integrity.mjs",
+    "auth:google:verify": "node --env-file=.env.local scripts/verify-google-oauth.mjs",
     "db:backup:cloud": "node --env-file=.env.local scripts/backup-database.mjs cloud",
     "db:backup:local": "node --env-file=.env.local scripts/backup-database.mjs local",
     "db:backup:pgdump": "node --env-file=.env.local scripts/pg-dump-backup.mjs",
@@ -25,9 +26,18 @@
     "test:auth": "node --env-file=.env.local --test tests/auth.test.mjs",
     "test:db": "node --env-file=.env.local --test tests/db/schema-integrity.test.mjs",
     "test:isolated": "node scripts/test-isolated.mjs",
+    "test:isolated:integration": "node --env-file=.env.local scripts/run-isolated-integration.mjs",
+    "db:test:bootstrap": "node --env-file=.env.local scripts/bootstrap-test-database.mjs",
+    "audit:readiness": "node --env-file=.env.local scripts/production-readiness-smoke.mjs",
     "test:backend": "vitest run",
     "test:e2e": "playwright test",
-    "test:load": "k6 run ../load/health.js"
+    "test:a11y": "playwright test tests/e2e/accessibility.spec.ts",
+    "test:mutation": "vitest run tests/backend/advanced-engineering.test.ts",
+    "test:visual": "playwright test tests/e2e/visual-regression.spec.ts",
+    "test:load": "k6 run ../load/health.js",
+    "test:load:api": "k6 run ../load/api-smoke.js",
+    "test:security": "node ../security/scan-smoke.mjs",
+    "test:chaos": "node ../chaos/recovery-smoke.mjs"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",

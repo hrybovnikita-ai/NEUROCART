@@ -5,10 +5,14 @@ import { auth } from "@/lib/auth";
 import { googleOAuthEnabled } from "@/lib/auth-config";
 import { getDashboardOverview } from "@/lib/services/dashboard";
 import Dashboard from "@/components/dashboard/Dashboard";
+import WorkspaceShellFallback from "@/components/layout/WorkspaceShellFallback";
 
 async function Workspace() {
   await connection();
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({
+    headers: await headers(),
+    query: { disableCookieCache: true },
+  });
   const overview = session ? await getDashboardOverview(session.user.id) : null;
   return (
     <Dashboard
@@ -21,13 +25,7 @@ async function Workspace() {
 
 export default function Home() {
   return (
-    <Suspense
-      fallback={
-        <div className="nc-mesh-bg flex min-h-screen items-center justify-center p-8 text-lime-400">
-          Loading workspace…
-        </div>
-      }
-    >
+    <Suspense fallback={<WorkspaceShellFallback />}>
       <Workspace />
     </Suspense>
   );

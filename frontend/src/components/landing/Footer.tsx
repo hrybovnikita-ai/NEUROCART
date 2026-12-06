@@ -47,7 +47,7 @@ export default function Footer({ onNavigate }: FooterProps) {
             A modern commerce workspace combining live analytics and local AI recommendations and
             visual search.
           </p>
-          <div className="mt-4 inline-flex items-center gap-2 rounded-[12px] border border-lime-500/25 bg-lime-500/5 px-3.5 py-2">
+          <div className="mt-4 inline-flex items-center gap-2 rounded-[25px] border border-lime-500/25 bg-lime-500/5 px-3.5 py-2">
             <span className="h-2 w-2 rounded-full bg-lime-400 shadow-[0_0_8px_#a3e635]" />
             <span className="text-xs text-lime-400">Frontend Online</span>
           </div>

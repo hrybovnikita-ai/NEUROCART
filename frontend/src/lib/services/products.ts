@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { ApiError } from "@/lib/api/http";
 import type { PaginationQuery } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
+import { captureRecordRevision } from "@/lib/services/record-history";
 import { offset, pagination } from "./pagination";
 
 type ProductListQuery = PaginationQuery & {
@@ -34,11 +35,19 @@ export async function listProducts(ownerId: string, query: ProductListQuery) {
   return { data, pagination: pagination(query.page, query.limit, total) };
 }
 
-export function createProduct(
+export async function createProduct(
   ownerId: string,
   input: Omit<Prisma.ProductUncheckedCreateInput, "ownerId">
 ) {
-  return prisma.product.create({ data: { ...input, ownerId } });
+  const product = await prisma.product.create({ data: { ...input, ownerId } });
+  await captureRecordRevision({
+    ownerId,
+    entityType: "product",
+    entityId: product.id,
+    action: "create",
+    snapshot: product as unknown as Prisma.InputJsonValue,
+  }).catch(() => undefined);
+  return product;
 }
 
 export async function getProduct(ownerId: string, id: string) {
@@ -57,7 +66,15 @@ export async function updateProduct(
     data: input,
   });
   if (result.count === 0) throw new ApiError(404, "not_found", "Product was not found.");
-  return getProduct(ownerId, id);
+  const product = await getProduct(ownerId, id);
+  await captureRecordRevision({
+    ownerId,
+    entityType: "product",
+    entityId: id,
+    action: "update",
+    snapshot: product as unknown as Prisma.InputJsonValue,
+  }).catch(() => undefined);
+  return product;
 }
 
 export async function deleteProduct(ownerId: string, id: string) {

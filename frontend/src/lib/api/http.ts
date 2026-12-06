@@ -2,6 +2,12 @@ import { Prisma } from "@prisma/client";
 import { unstable_rethrow } from "next/navigation";
 import { ZodError, type ZodType } from "zod";
 import { isAdminAccount } from "@/lib/admin";
+import {
+  createRequestId,
+  enforceGatewayRateLimit,
+  gatewayHeaders,
+  validateApiVersion,
+} from "@/lib/api-gateway";
 import { auth } from "@/lib/auth";
 import { recordApiCall } from "@/lib/api-monitor";
 import { log } from "@/lib/logging";
@@ -78,14 +84,19 @@ export async function withAuthenticatedUser(
 ): Promise<Response> {
   const started = Date.now();
   const path = new URL(request.url).pathname;
+  const requestId = createRequestId(request);
   return withApiSpan(
     `HTTP ${request.method} ${path}`,
-    { "http.method": request.method, "http.route": path },
+    { "http.method": request.method, "http.route": path, "http.request_id": requestId },
     async (span) => {
       let ownerId: string | undefined;
       let status = 500;
       try {
-        const session = await auth.api.getSession({ headers: request.headers });
+        validateApiVersion(request);
+        const session = await auth.api.getSession({
+          headers: request.headers,
+          query: { disableCookieCache: true },
+        });
         if (!session) throw new ApiError(401, "unauthorized", "Sign in is required.");
         ownerId = session.user.id;
         span.setAttribute("enduser.id", ownerId);
@@ -96,21 +107,37 @@ export async function withAuthenticatedUser(
             throw new ApiError(403, "forbidden_origin", "Cross-site changes are not allowed.");
           }
         }
+        await enforceGatewayRateLimit(
+          { requestId, route: path, method: request.method, ownerId: session.user.id },
+          RATE_LIMIT,
+          RATE_WINDOW_MS,
+        );
         await enforceRateLimit(session.user.id);
         log.info("api_request", {
           ownerId: session.user.id,
           method: request.method,
           path,
+          requestId,
         });
         const response = await handler(session.user.id);
         status = response.status;
         span.setAttribute("http.status_code", status);
+        for (const [key, value] of Object.entries(
+          gatewayHeaders({ requestId, route: path, method: request.method, ownerId }),
+        )) {
+          response.headers.set(key, value);
+        }
         return response;
       } catch (error) {
         unstable_rethrow(error);
         const response = errorResponse(error);
         status = response.status;
         span.setAttribute("http.status_code", status);
+        for (const [key, value] of Object.entries(
+          gatewayHeaders({ requestId, route: path, method: request.method, ownerId }),
+        )) {
+          response.headers.set(key, value);
+        }
         return response;
       } finally {
         recordApiCall({
@@ -228,7 +255,19 @@ function errorResponse(error: unknown): Response {
 
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === "P2002") {
-      return jsonError(409, "conflict", "A resource with these values already exists.");
+      const target = Array.isArray(error.meta?.target)
+        ? error.meta.target.map(String).join(", ")
+        : typeof error.meta?.target === "string"
+          ? error.meta.target
+          : null;
+      return jsonError(
+        409,
+        "conflict",
+        target
+          ? `A resource with these values already exists (${target}).`
+          : "A resource with these values already exists.",
+        target ? { target } : undefined,
+      );
     }
     if (error.code === "P2025") {
       return jsonError(404, "not_found", "The requested resource was not found.");

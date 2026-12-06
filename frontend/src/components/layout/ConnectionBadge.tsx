@@ -15,7 +15,7 @@ export default function ConnectionBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-[12px] border px-3 py-2 text-[11px] ${color}`}
+      className={`inline-flex items-center gap-2 rounded-[25px] border px-3 py-2 text-[11px] ${color}`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${status === null ? "bg-zinc-500" : status ? "bg-lime-400 shadow-[0_0_8px_#a3e635]" : "bg-amber-400"}`}

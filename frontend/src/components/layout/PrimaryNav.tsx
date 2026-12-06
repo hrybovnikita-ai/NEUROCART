@@ -73,13 +73,13 @@ export default function PrimaryNav({
             className={`nc-btn nc-btn-nav relative isolate shrink-0 font-medium tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]/70 ${
               compact ? "px-3 py-2 text-xs" : "px-4 py-2.5 text-sm"
             } ${active ? "text-white" : "text-zinc-300 hover:bg-white/[0.05] hover:text-white"}`}
-            style={{ borderRadius: 14 }}
+            style={{ borderRadius: 25 }}
           >
             {active ? (
               <motion.span
                 layoutId={layoutId}
                 className="pointer-events-none absolute inset-0 -z-10 border border-[#8B5CF6]/55 bg-[#8B5CF6]/22"
-                style={{ borderRadius: 14 }}
+                style={{ borderRadius: 25 }}
                 initial={false}
                 animate={{ boxShadow: "0 0 16px rgba(139,92,246,0.32)" }}
                 transition={reduced ? { duration: 0 } : { layout: spring }}

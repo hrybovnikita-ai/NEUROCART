@@ -26,9 +26,9 @@ export default function HeroSection({
 
   return (
     <motion.section
-      initial={reduced ? false : { opacity: 0 }}
+      initial={false}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.35, ease }}
+      transition={{ duration: reduced ? 0 : 0.25, ease }}
       aria-label="NEUROCART introduction"
       className="nc-hero relative w-full min-w-0 overflow-hidden rounded-[16px] border border-white/10"
     >
@@ -138,6 +138,7 @@ export default function HeroSection({
               <Link
                 href="/ai-engine"
                 className="nc-btn nc-btn-primary inline-flex w-full items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold sm:min-w-[200px]"
+                style={{ borderRadius: 25 }}
               >
                 <BrainCircuit size={19} />
                 Explore AI Engine
@@ -149,6 +150,7 @@ export default function HeroSection({
               <Link
                 href="/features"
                 className="nc-btn nc-control inline-flex w-full items-center justify-center gap-2 border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white sm:min-w-[200px]"
+                style={{ borderRadius: 25 }}
               >
                 <Sparkles size={17} className="text-lime-400" />
                 Discover Features

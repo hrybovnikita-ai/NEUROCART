@@ -38,8 +38,9 @@ async function AuthErrorContent({ searchParams }: AuthErrorPageProps) {
         ) : null}
       </div>
       <p className="mt-6 text-xs text-zinc-500">
-        Connecting Google never creates a second user for the same verified email, and unverified
-        password accounts cannot be claimed by a later Google sign-in.
+        New Google users can Sign up / Continue with Google directly. Existing password accounts must
+        use Connect Google from Settings → Security after signing in. Unverified password accounts are
+        never auto-claimed by a cold Google sign-in.
       </p>
     </section>
   );

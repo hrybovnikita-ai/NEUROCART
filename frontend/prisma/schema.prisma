@@ -8,6 +8,8 @@ datasource db {
 
 enum UserRole {
   USER
+  VIEWER
+  EDITOR
   ADMIN
 }
 
@@ -42,10 +44,80 @@ model User {
   reportDefinitions  ReportDefinition[]
   reportRuns         ReportRun[]
   trainingExperiments TrainingExperiment[]
+  ownedWorkspaces     Workspace[]          @relation("WorkspaceOwner")
+  workspaceMemberships WorkspaceMember[]
+  featureFlags        FeatureFlag[]
+  onboardingState     OnboardingState?
+  scheduledTasks      ScheduledTask[]
+  schemaSnapshots     SchemaSnapshot[]
+  fileAssets          FileAsset[]
+  recordRevisions     RecordRevision[]
+  bugReports          BugReport[]
+  resourceQuotas      ResourceQuota[]
+  driftBaselines      DriftBaseline[]
+  eventOutbox         EventOutbox[]
+  neuralGraphs        NeuralGraph[]
 
   @@unique([email])
   @@index([role])
   @@map("user")
+}
+
+model Workspace {
+  id          String            @id @default(cuid())
+  name        String
+  slug        String            @unique
+  ownerId     String
+  owner       User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  members     WorkspaceMember[]
+
+  @@index([ownerId, createdAt])
+}
+
+model WorkspaceMember {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email        String
+  role         String    @default("VIEWER")
+  status       String    @default("pending")
+  inviteToken  String?   @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([workspaceId, email])
+  @@index([userId, status])
+  @@index([workspaceId, status])
+}
+
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  key         String
+  enabled     Boolean  @default(false)
+  description String?
+  rolloutPct  Int      @default(100)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([ownerId, key])
+  @@index([ownerId, enabled])
+}
+
+model OnboardingState {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completed   Boolean  @default(false)
+  step        String   @default("welcome")
+  checklist   String   @default("welcome,product,order,ai,settings")
+  dismissedAt DateTime?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
 }
 
 model WebhookEndpoint {
@@ -102,7 +174,6 @@ model ReportDefinition {
   runs        ReportRun[]
 
   @@index([ownerId, kind, createdAt])
-  @@index([status, updatedAt, createdAt])
 }
 
 model ReportRun {
@@ -213,6 +284,20 @@ model UserSettings {
   lowStockThreshold   Int      @default(5)
   preferredCurrency   String   @default("USD")
   dashboardRangeDays  Int      @default(7)
+  themePreset         String   @default("neurocart-dark")
+  themeMode           String   @default("dark")
+  accentColor         String   @default("purple")
+  glassLevel          String   @default("balanced")
+  sidebarMode         String   @default("expanded")
+  uiDensity           String   @default("comfortable")
+  reduceMotion        Boolean  @default(false)
+  preferredFramework  String   @default("pytorch")
+  aiConfidenceFloor   Float    @default(0.5)
+  autoQueueTraining   Boolean  @default(false)
+  loginAlerts         Boolean  @default(true)
+  retainAiHistory     Boolean  @default(true)
+  shareUsageAnalytics Boolean  @default(false)
+  dashboardWidgets    String   @default("kpis,chart,orders,products,insights,health,actions")
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 }
@@ -325,6 +410,7 @@ model BackgroundJob {
 
   @@index([ownerId, status, createdAt])
   @@index([ownerId, kind, createdAt])
+  @@index([status, updatedAt, createdAt])
 }
 
 model Session {
@@ -495,4 +581,158 @@ model Dataset {
   @@index([ownerId, createdAt])
   @@index([ownerId, status])
   @@index([ownerId, source, createdAt])
+}
+
+model ScheduledTask {
+  id          String    @id @default(cuid())
+  ownerId     String
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  cron        String
+  jobKind     String
+  payload     Json?     @db.JsonB
+  enabled     Boolean   @default(true)
+  nextRunAt   DateTime?
+  lastRunAt   DateTime?
+  lastJobId   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([ownerId, enabled, nextRunAt])
+  @@index([enabled, nextRunAt])
+}
+
+model SchemaSnapshot {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  label       String
+  checksum    String
+  tableCount  Int      @default(0)
+  schemaJson  Json     @db.JsonB
+  createdAt   DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([checksum])
+}
+
+model FileAsset {
+  id           String   @id @default(cuid())
+  ownerId      String
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name         String
+  mimeType     String
+  sizeBytes    Int
+  checksum     String
+  category     String   @default("upload")
+  storagePath  String
+  /// Durable payload for cross-device access via shared Postgres (no paid blob).
+  contentBytes Bytes?
+  metadata     Json?    @db.JsonB
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([ownerId, category, createdAt])
+  @@index([ownerId, checksum])
+}
+
+model RecordRevision {
+  id         String   @id @default(cuid())
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  entityType String
+  entityId   String
+  revision   Int
+  action     String   @default("update")
+  snapshot   Json     @db.JsonB
+  actorId    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([ownerId, entityType, entityId, revision])
+  @@index([ownerId, entityType, entityId, createdAt])
+  @@index([ownerId, createdAt])
+}
+
+model BugReport {
+  id          String   @id @default(cuid())
+  ownerId     String?
+  owner       User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  source      String   @default("client")
+  severity    String   @default("medium")
+  title       String
+  message     String
+  stack       String?
+  route       String?
+  userAgent   String?
+  metadata    Json?    @db.JsonB
+  status      String   @default("open")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@index([status, severity, createdAt])
+}
+
+model ResourceQuota {
+  id              String   @id @default(cuid())
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  maxCpuPercent   Int      @default(70)
+  maxRamMb        Int      @default(2048)
+  maxTrainJobs    Int      @default(2)
+  maxFileBytes    Int      @default(52428800)
+  maxScheduled    Int      @default(25)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([ownerId])
+}
+
+model DriftBaseline {
+  id            String   @id @default(cuid())
+  ownerId       String
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  modelKey      String
+  version       String
+  metricName    String
+  baselineValue Float
+  threshold     Float    @default(0.15)
+  sampleSize    Int      @default(0)
+  metadata      Json?    @db.JsonB
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([ownerId, modelKey, version, metricName])
+  @@index([ownerId, modelKey, createdAt])
+}
+
+model EventOutbox {
+  id          String    @id @default(cuid())
+  ownerId     String
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  eventType   String
+  payload     Json      @db.JsonB
+  status      String    @default("pending")
+  attempts    Int       @default(0)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([ownerId, eventType, createdAt])
+  @@index([status, createdAt])
+}
+
+model NeuralGraph {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  framework   String   @default("pytorch")
+  layers      Json     @db.JsonB
+  status      String   @default("draft")
+  metrics     Json?    @db.JsonB
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, status])
 }

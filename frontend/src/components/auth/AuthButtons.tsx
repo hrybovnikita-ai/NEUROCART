@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { authClient } from "@/lib/auth-client";
+import { usePreferencesStore } from "@/lib/stores/preferences";
 
 const pressSpring = { type: "spring" as const, stiffness: 520, damping: 28, mass: 0.55 };
 
@@ -18,16 +19,25 @@ export default function AuthButtons() {
     setError("");
     try {
       const result = await authClient.signOut();
+      usePreferencesStore.getState().reset();
       if (result.error) setError("Unable to sign out. Try again.");
       else window.location.replace("/");
     } catch {
+      usePreferencesStore.getState().reset();
       setError("Unable to connect. Try again.");
     } finally {
       setPending(false);
     }
   }
 
-  if (isPending) return <span className="text-xs text-zinc-400">Loading account…</span>;
+  if (isPending) {
+    return (
+      <div className="flex min-h-[40px] min-w-[148px] items-center justify-end gap-2" aria-busy="true">
+        <span className="h-9 w-16 rounded-[25px] bg-white/10" />
+        <span className="h-9 w-16 rounded-[25px] bg-lime-500/15" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -47,7 +57,7 @@ export default function AuthButtons() {
             onClick={signOut}
             disabled={pending}
             className="nc-btn nc-btn-nav nc-btn-ghost px-3 py-2 text-xs sm:px-4 sm:text-sm disabled:opacity-50"
-            style={{ borderRadius: 14 }}
+            style={{ borderRadius: 25 }}
           >
             Sign Out
           </motion.button>
@@ -58,7 +68,8 @@ export default function AuthButtons() {
             <Link
               href="/sign-in"
               prefetch={false}
-              className="nc-btn nc-btn-ghost inline-flex px-3 py-2 text-xs sm:px-4 sm:text-sm"
+              className="nc-btn nc-btn-nav nc-btn-ghost inline-flex px-3 py-2 text-xs sm:px-4 sm:text-sm"
+              style={{ borderRadius: 25 }}
             >
               Sign In
             </Link>
@@ -68,6 +79,7 @@ export default function AuthButtons() {
               href="/sign-up"
               prefetch={false}
               className="nc-btn nc-btn-primary inline-flex px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm"
+              style={{ borderRadius: 25 }}
             >
               Sign Up
             </Link>

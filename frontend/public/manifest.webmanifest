@@ -1,0 +1,17 @@
+{
+  "name": "NEUROCART",
+  "short_name": "NEUROCART",
+  "description": "AI commerce command center with local models and workspace isolation.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090f",
+  "theme_color": "#a855f7",
+  "icons": [
+    {
+      "src": "/window.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

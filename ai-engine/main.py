@@ -28,14 +28,20 @@ from starlette.responses import JSONResponse
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from automl import run_automl
 from churn import predict_churn, train_churn
+from fraud import score_orders
 from insights import customer_segments, demand_forecast, sales_anomalies
 from inventory_intel import predict_inventory
 from monitoring import monitor
 from predict import load_model, predict
+from sentiment import analyze_texts
 from train_service import evaluate_recommendations, train_recommendations
 from service_auth import enforce_service_jwt
 from supervised_routes import router as supervised_router
+from studio_routes import router as studio_router
+from advanced_routes import router as advanced_router
+from advanced_features import apply_resource_limits
 
 from schemas import (
     RecommendationRequest,
@@ -160,6 +166,9 @@ async def internal_service_jwt_middleware(request: Request, call_next):
     return await call_next(request)
 
 app.include_router(supervised_router)
+app.include_router(studio_router)
+app.include_router(advanced_router)
+apply_resource_limits()
 
 
 # ==========================================
@@ -207,6 +216,9 @@ def public_health(request: Request):
             "monitoring": "ready",
             "churn": "ready",
             "trainingStudio": "ready",
+            "dataStudio": "ready",
+            "dynamicPricing": "ready",
+            "smartInventory": "ready",
         },
         "monitoring": monitor.summary(),
     }
@@ -283,6 +295,24 @@ def get_models(request: Request):
                 "id": "training-studio",
                 "name": "Model Training Studio",
                 "framework": "PyTorch",
+                "status": "ready"
+            },
+            {
+                "id": "data-studio",
+                "name": "AI Data Studio",
+                "framework": "Pandas · openpyxl",
+                "status": "ready"
+            },
+            {
+                "id": "dynamic-pricing",
+                "name": "AI Dynamic Pricing",
+                "framework": "scikit-learn Ridge",
+                "status": "ready"
+            },
+            {
+                "id": "smart-inventory",
+                "name": "Smart Inventory Management",
+                "framework": "NumPy safety stock",
                 "status": "ready"
             }
         ]
@@ -654,6 +684,24 @@ def insights_churn(payload: ChurnRequest):
 @record_route("train/churn")
 def train_churn_model(payload: ChurnTrainRequest):
     return train_churn(samples=payload.samples, epochs=payload.epochs, seed=payload.seed)
+
+
+@app.post("/insights/fraud")
+@record_route("insights/fraud")
+def insights_fraud(payload: dict):
+    return score_orders(payload.get("orders") or [])
+
+
+@app.post("/insights/sentiment")
+@record_route("insights/sentiment")
+def insights_sentiment(payload: dict):
+    return analyze_texts(payload.get("items") or [])
+
+
+@app.post("/train/automl")
+@record_route("train/automl")
+def train_automl(payload: dict):
+    return run_automl(payload.get("rows") or [], label_key=payload.get("labelKey") or "label")
 
 
 @app.post("/train/studio")

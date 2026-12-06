@@ -321,16 +321,23 @@ export default function AuthModal({
 
     try {
       const session = await authClient.getSession();
+      const sessionEmail = session.data?.user?.email?.trim() || "";
+      const hintEmail = sessionEmail || email.trim();
       const result = session.data?.session
         ? await authClient.linkSocial({
             provider: "google",
-            callbackURL: "/dashboard",
+            callbackURL: "/dashboard?page=Settings&section=security&googleLinked=1",
             errorCallbackURL: "/auth/error",
+            // Prefer the signed-in account email so linking cannot target a different address.
+            ...(hintEmail ? { loginHint: hintEmail } : {}),
           })
         : await authClient.signIn.social({
             provider: "google",
             callbackURL: "/dashboard",
             errorCallbackURL: "/auth/error",
+            // Allow Google Sign Up for brand-new identities; existing emails still go through linking rules.
+            requestSignUp: mode === "signup",
+            ...(hintEmail ? { loginHint: hintEmail } : {}),
           });
 
       if (result.error) {

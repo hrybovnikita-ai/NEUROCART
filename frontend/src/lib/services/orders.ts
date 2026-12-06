@@ -3,8 +3,38 @@ import { Prisma, type OrderStatus } from "@prisma/client";
 import { ApiError } from "@/lib/api/http";
 import type { PaginationQuery } from "@/lib/api/schemas";
 import { prisma } from "@/lib/prisma";
+import { captureRecordRevision } from "@/lib/services/record-history";
 import { offset, pagination } from "./pagination";
 import { inventoryTransaction } from "./transaction";
+
+function orderRevisionSnapshot(order: {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  total: Prisma.Decimal | string | number;
+  currency: string;
+  customerId: string;
+  orderedAt?: Date | null;
+  updatedAt?: Date;
+  items?: Array<{ productId: string; quantity: number; unitPrice: Prisma.Decimal | string | number; sku?: string | null }>;
+}) {
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    total: String(order.total),
+    currency: order.currency,
+    customerId: order.customerId,
+    orderedAt: order.orderedAt?.toISOString?.() ?? order.orderedAt ?? null,
+    updatedAt: order.updatedAt?.toISOString?.() ?? undefined,
+    items: (order.items ?? []).map((item) => ({
+      productId: item.productId,
+      sku: item.sku ?? null,
+      quantity: item.quantity,
+      unitPrice: String(item.unitPrice),
+    })),
+  } as Prisma.InputJsonValue;
+}
 
 type OrderListQuery = PaginationQuery & {
   status?: OrderStatus;
@@ -56,7 +86,7 @@ export async function createOrder(
     items: Array<{ productId: string; quantity: number }>;
   }
 ) {
-  return inventoryTransaction(async (tx) => {
+  const created = await inventoryTransaction(async (tx) => {
     const customer = await tx.customer.findFirst({
       where: { id: input.customerId, ownerId },
       select: { id: true },
@@ -125,6 +155,14 @@ export async function createOrder(
       include: { customer: true, items: true },
     });
   });
+  await captureRecordRevision({
+    ownerId,
+    entityType: "order",
+    entityId: created.id,
+    action: "create",
+    snapshot: orderRevisionSnapshot(created),
+  }).catch(() => undefined);
+  return created;
 }
 
 export async function getOrder(ownerId: string, id: string) {
@@ -137,7 +175,8 @@ export async function getOrder(ownerId: string, id: string) {
 }
 
 export async function updateOrderStatus(ownerId: string, id: string, status: OrderStatus) {
-  return inventoryTransaction(async (tx) => {
+  let statusChanged = false;
+  const updated = await inventoryTransaction(async (tx) => {
     const order = await tx.order.findFirst({
       where: { id, ownerId },
       include: { items: true },
@@ -149,6 +188,7 @@ export async function updateOrderStatus(ownerId: string, id: string, status: Ord
         include: { customer: true, items: true },
       });
     }
+    statusChanged = true;
 
     const wasTerminal = terminalStatuses.includes(order.status);
     const becomesTerminal = terminalStatuses.includes(status);
@@ -182,6 +222,16 @@ export async function updateOrderStatus(ownerId: string, id: string, status: Ord
       include: { customer: true, items: true },
     });
   });
+  if (statusChanged) {
+    await captureRecordRevision({
+      ownerId,
+      entityType: "order",
+      entityId: updated.id,
+      action: "status_update",
+      snapshot: orderRevisionSnapshot(updated),
+    }).catch(() => undefined);
+  }
+  return updated;
 }
 
 export async function deleteOrder(ownerId: string, id: string) {

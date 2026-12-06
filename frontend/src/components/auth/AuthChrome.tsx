@@ -139,7 +139,7 @@ export function AuthPanelShell({
       initial={{ opacity: 0, y: 20, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className={`nc-auth-panel nc-glass-strong relative w-full min-w-[min(100%,280px)] max-w-[min(100vw-2rem,480px)] overflow-hidden border border-white/10 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.55),0_0_40px_rgba(168,85,247,0.12)] sm:min-w-[min(100%,440px)] sm:p-8 min-[1920px]:max-w-[480px] ${className}`}
+      className={`nc-auth-panel nc-glass-strong relative w-full min-w-0 max-w-[min(100vw-1.5rem,480px)] overflow-hidden border border-white/10 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55),0_0_40px_rgba(168,85,247,0.12)] sm:min-w-[min(100%,440px)] sm:p-8 min-[1920px]:max-w-[480px] ${className}`}
     >
       <div
         className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-purple-500/22 blur-[90px]"

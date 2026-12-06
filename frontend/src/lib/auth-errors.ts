@@ -28,11 +28,11 @@ export function authOAuthError(code: string | null | undefined): {
     return {
       title: "Google account not linked yet",
       message:
-        "An NEUROCART account already uses this email. Sign in with your password first, then connect Google from Settings. We only auto-link when the existing email is verified and Google confirms the same verified address — this blocks account takeover.",
+        "An NEUROCART account already uses this email. Sign in with your password first, then open Settings → Security and click Connect Google. We only auto-link when the existing email is already verified and Google confirms the same verified address — this blocks account takeover.",
       primaryHref: "/sign-in",
       primaryLabel: "Sign in with password",
-      secondaryHref: "/dashboard",
-      secondaryLabel: "Open Settings after sign-in",
+      secondaryHref: "/dashboard?page=Settings&section=security",
+      secondaryLabel: "Open Settings → Security",
     };
   }
 

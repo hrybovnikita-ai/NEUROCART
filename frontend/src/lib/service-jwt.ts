@@ -124,5 +124,11 @@ export function scopesForAiPath(path: string): ServiceJwtScope[] {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   if (normalized.startsWith("/train/")) return ["ai:train"];
   if (normalized.startsWith("/evaluate/")) return ["ai:evaluate", "ai:train"];
+  if (normalized.startsWith("/advanced/neural") || normalized.startsWith("/advanced/recommendations")) {
+    return ["ai:train", "ai:infer"];
+  }
+  if (normalized.startsWith("/advanced/drift") || normalized.startsWith("/advanced/resources")) {
+    return ["ai:evaluate", "ai:infer"];
+  }
   return ["ai:infer"];
 }

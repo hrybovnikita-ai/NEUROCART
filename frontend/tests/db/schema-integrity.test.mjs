@@ -31,6 +31,19 @@ const requiredTables = [
   "ReportDefinition",
   "ReportRun",
   "TrainingExperiment",
+  "Workspace",
+  "WorkspaceMember",
+  "FeatureFlag",
+  "OnboardingState",
+  "ScheduledTask",
+  "SchemaSnapshot",
+  "FileAsset",
+  "RecordRevision",
+  "BugReport",
+  "ResourceQuota",
+  "DriftBaseline",
+  "EventOutbox",
+  "NeuralGraph",
 ];
 
 async function inspect(label, connectionString) {
@@ -94,10 +107,46 @@ async function inspect(label, connectionString) {
       WHERE migration_name IN (
         '20261205193000_workspace_extensions',
         '20261205201500_ai_platform_extensions',
-        '20261205210000_database_platform'
+        '20261205210000_database_platform',
+        '20261206170000_user_settings_preferences',
+        '20261206183000_personalization_preferences',
+        '20261206190000_rbac_teams_flags',
+        '20261206200000_advanced_engineering_suite',
+        '20261206210000_record_revisions_file_bytes'
       )
     `);
-    assert.equal(migrations.rows[0].count, 3, `${label} missing database platform migrations`);
+    assert.equal(migrations.rows[0].count, 8, `${label} missing database platform migrations`);
+
+    const fileColumns = await client.query(`
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'FileAsset'
+        AND column_name = 'contentBytes'
+    `);
+    assert.equal(fileColumns.rowCount, 1, `${label} missing FileAsset.contentBytes`);
+
+    const settingsColumns = await client.query(`
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'UserSettings'
+        AND column_name IN (
+          'themePreset',
+          'themeMode',
+          'accentColor',
+          'glassLevel',
+          'sidebarMode',
+          'uiDensity',
+          'reduceMotion',
+          'preferredFramework',
+          'aiConfidenceFloor',
+          'autoQueueTraining',
+          'loginAlerts',
+          'retainAiHistory',
+          'shareUsageAnalytics',
+          'dashboardWidgets'
+        )
+    `);
+    assert.equal(settingsColumns.rowCount, 14, `${label} missing UserSettings preference columns`);
 
     return { label, tables: names.size, foreignKeys: fks.rows.length };
   } finally {

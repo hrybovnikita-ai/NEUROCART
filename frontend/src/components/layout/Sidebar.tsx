@@ -28,8 +28,26 @@ import {
   UserMinus,
   FlaskConical,
   ArrowLeftRight,
+  Boxes,
+  BadgeDollarSign,
+  TerminalSquare,
+  ShieldAlert,
+  MessageSquareText,
+  Bot,
+  UsersRound,
+  Flag,
+  ClipboardCheck,
+  CalendarClock,
+  Radio,
+  History,
+  FolderOpen,
+  Network,
+  ActivitySquare,
+  Beaker,
+  GaugeCircle,
 } from "lucide-react";
 import type { SystemHealth } from "@/lib/system-health-schema";
+import { usePreferencesStore } from "@/lib/stores/preferences";
 
 const navigation = [
   {
@@ -50,7 +68,17 @@ const navigation = [
       { name: "Demand Forecast", icon: TrendingUp, color: "#a3e635" },
       { name: "Customer Insights", icon: Fingerprint, color: "#f59e0b" },
       { name: "Churn Prediction", icon: UserMinus, color: "#f472b6" },
+      { name: "Fraud Detection", icon: ShieldAlert, color: "#fb7185" },
+      { name: "Sentiment Analysis", icon: MessageSquareText, color: "#38bdf8" },
+      { name: "AutoML Studio", icon: Bot, color: "#a3e635" },
       { name: "Training Studio", icon: FlaskConical, color: "#c084fc" },
+      { name: "AI Model Studio", icon: BrainCircuit, color: "#a855f7" },
+      { name: "AI Dynamic Pricing", icon: BadgeDollarSign, color: "#a3e635" },
+      { name: "Smart Inventory Management", icon: Boxes, color: "#38bdf8" },
+      { name: "AI Data Studio", icon: Database, color: "#c084fc" },
+      { name: "Neural Network Builder", icon: Network, color: "#a855f7" },
+      { name: "Model Drift Lab", icon: ActivitySquare, color: "#fb7185" },
+      { name: "Recommendation Lab", icon: Beaker, color: "#a3e635" },
     ],
   },
   {
@@ -63,6 +91,15 @@ const navigation = [
       { name: "Search Engine", icon: Search, color: "#38bdf8" },
       { name: "Audit Logs", icon: ScrollText, color: "#a1a1aa" },
       { name: "System Monitoring", icon: Gauge, color: "#a855f7" },
+      { name: "Developer Control Center", icon: TerminalSquare, color: "#a3e635" },
+      { name: "Team Workspace", icon: UsersRound, color: "#c084fc" },
+      { name: "Feature Flags", icon: Flag, color: "#a3e635" },
+      { name: "QA Dashboard", icon: ClipboardCheck, color: "#38bdf8" },
+      { name: "Task Scheduler", icon: CalendarClock, color: "#a855f7" },
+      { name: "Event Bus", icon: Radio, color: "#c084fc" },
+      { name: "Schema History", icon: History, color: "#38bdf8" },
+      { name: "File Manager", icon: FolderOpen, color: "#a3e635" },
+      { name: "Resource Manager", icon: GaugeCircle, color: "#a855f7" },
       { name: "Webhooks", icon: Webhook, color: "#c084fc" },
       { name: "Reports Center", icon: FileBarChart2, color: "#a3e635" },
       { name: "Backups", icon: HardDriveDownload, color: "#38bdf8" },
@@ -93,6 +130,8 @@ export default function Sidebar({
 }: SidebarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const sidebarMode = usePreferencesStore((state) => state.preferences.sidebarMode) ?? "expanded";
+  const compact = sidebarMode === "compact" || sidebarMode === "collapsed";
 
   const searchResults = navigation
     .flatMap((group) => group.items)
@@ -106,10 +145,6 @@ export default function Sidebar({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key === "k") {
-        event.preventDefault();
-        setSearchOpen((previous) => !previous);
-      }
       if (event.key === "Escape") {
         setSearchOpen(false);
         onClose();
@@ -147,7 +182,8 @@ export default function Sidebar({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
             onClick={onClose}
-            className="fixed bottom-0 left-[min(280px,88vw)] right-0 top-[72px] z-40 bg-black/70 backdrop-blur-sm"
+            className="fixed bottom-0 left-[min(280px,92vw)] right-0 z-40 bg-black/70 backdrop-blur-sm"
+            style={{ top: "var(--nc-header-offset, 72px)" }}
           />
         )}
       </AnimatePresence>
@@ -159,9 +195,10 @@ export default function Sidebar({
         initial={false}
         animate={{ x: open ? 0 : "-100%" }}
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className={`nc-glass-strong fixed bottom-0 left-0 top-[72px] z-50 flex w-[280px] max-w-[88vw] flex-col border-r border-white/10 ${
-          open ? "pointer-events-auto" : "pointer-events-none"
-        }`}
+        className={`nc-glass-strong fixed bottom-0 left-0 z-50 flex flex-col border-r border-white/10 ${
+          compact ? "w-[min(220px,88vw)]" : "w-[min(280px,92vw)]"
+        } ${open ? "pointer-events-auto" : "pointer-events-none"}`}
+        style={{ top: "var(--nc-header-offset, 72px)" }}
       >
         <div className="flex min-h-[72px] items-center justify-between gap-3 border-b border-white/10 px-4">
           <motion.p

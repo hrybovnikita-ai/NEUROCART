@@ -13,6 +13,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  compress: true,
+  productionBrowserSourceMaps: false,
+  // Optional native analytics; never required for build/runtime.
+  serverExternalPackages: ["duckdb"],
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
