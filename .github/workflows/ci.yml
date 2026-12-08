@@ -41,7 +41,6 @@ jobs:
       REDIS_URL: redis://127.0.0.1:6379
       VALKEY_URL: redis://127.0.0.1:6379
       BETTER_AUTH_URL: http://localhost:3000
-      BETTER_AUTH_SECRET: ci-only-secret-with-32-chars-minimum
       AI_ENGINE_URL: http://127.0.0.1:8000
       GOOGLE_CLIENT_ID: ""
       GOOGLE_CLIENT_SECRET: ""
@@ -56,6 +55,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Generate ephemeral Better Auth secret
+        run: |
+          auth_secret=$(openssl rand -hex 32)
+          echo "::add-mask::$auth_secret"
+          echo "BETTER_AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
       - name: Install frontend dependencies
         run: npm ci
       - name: Generate Prisma client and apply migrations
