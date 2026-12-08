@@ -73,7 +73,12 @@ jobs:
       - name: Better Auth integration
         run: npm run test:auth
       - name: Database schema integrity
-        run: npm run test:db
+        env:
+          CLOUD_DATABASE_URL: postgresql://neurocart:neurocart_ci@localhost:5434/neurocart_comparison?schema=public
+        run: |
+          docker exec "${{ job.services.postgres.id }}" createdb -U neurocart neurocart_comparison
+          DATABASE_URL="$CLOUD_DATABASE_URL" npx prisma migrate deploy
+          npm run test:db
       - name: Python AI Engine
         run: npm run test:ai
       - name: Install Playwright Chromium
