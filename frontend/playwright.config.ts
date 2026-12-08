@@ -17,6 +17,10 @@ const projects = ci
 
 export default defineConfig({
   testDir: "tests/e2e",
+  // CI runs desktop Chromium against the same committed baseline as local Windows.
+  snapshotPathTemplate: ci
+    ? "{testDir}/{testFilePath}-snapshots/{arg}-{projectName}-win32{ext}"
+    : undefined,
   fullyParallel: false,
   workers: 1,
   retries: ci ? 1 : 0,
